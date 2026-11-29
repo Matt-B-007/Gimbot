@@ -651,19 +651,37 @@ QCameraFormat Platform::previewFormat(const QCameraDevice &device, int targetHei
     return all[i];
 }
 
-QVariantList Platform::previewChoices(const QCameraDevice &device) const
+static QVariantList choiceList(const std::vector<preview::Format> &formats, const Platform *p)
 {
     QVariantList out;
-    for (const auto &c : preview::choices(formatsOf(device.videoFormats()))) {
+    for (const auto &c : preview::choices(formats)) {
         QVariantMap m;
         m["key"] = QStringLiteral("%1x%2@%3").arg(c.width).arg(c.height).arg(c.fps);
-        m["label"] = formatLabel(c.width, c.height, c.fps);
+        m["label"] = p->formatLabel(c.width, c.height, c.fps);
         m["width"] = c.width;
         m["height"] = c.height;
         m["fps"] = c.fps;
+        m["shape"] = int(c.shape);
+        switch (c.note) {
+        case preview::Note::Sharpest: m["note"] = Platform::tr("sharpest"); break;
+        case preview::Note::Smoothest: m["note"] = Platform::tr("smoothest"); break;
+        case preview::Note::Lighter: m["note"] = Platform::tr("lighter on your computer"); break;
+        case preview::Note::Lightest: m["note"] = Platform::tr("lightest"); break;
+        case preview::Note::None: m["note"] = QString(); break;
+        }
         out << m;
     }
     return out;
+}
+
+QVariantList Platform::previewChoices(const QCameraDevice &device) const
+{
+    return choiceList(formatsOf(device.videoFormats()), this);
+}
+
+QVariantList Platform::simulatedPreviewChoices() const
+{
+    return choiceList(preview::tiny2Formats(), this);
 }
 
 QString Platform::formatLabel(int width, int height, int fps) const

@@ -679,6 +679,33 @@ void Controller::move(double tilt, double pan)
     const double pitch = t2::axis::pitchFromScreen(std::clamp(tilt, -1.0, 1.0) * speed, o);
     const double yaw = t2::axis::yawFromScreen(std::clamp(pan, -1.0, 1.0) * speed, o);
     call("move", tr("the gimbal"), [pitch, yaw](Camera &c) { return c.move(pitch, yaw); });
+    setMoveSpeed(std::hypot(pitch, yaw));
+}
+
+void Controller::setMoveSpeed(double v)
+{
+    v = std::round(v);
+    if (v == m_moveSpeed) return;
+    m_moveSpeed = v;
+    emit moveSpeedChanged();
+}
+
+double Controller::glideSpeedFor(int level) const
+{
+    return t2::glideSpeed(static_cast<t2::Smoothness>(std::clamp(level, 0, 3)));
+}
+
+double Controller::glideSeconds(int presetId) const
+{
+    const double speed = glide();
+    if (speed <= 0) return -1;
+    for (const auto &p : m_rawPresets)
+        if (p.id == presetId) {
+            // Both axes move together, so the longer one sets the time.
+            const double far = std::max(std::abs(p.yaw - m_yaw), std::abs(p.pitch - m_pitch));
+            return far / speed;
+        }
+    return -1;
 }
 
 void Controller::nudge(double tilt, double pan)
@@ -690,6 +717,7 @@ void Controller::nudge(double tilt, double pan)
 void Controller::stopMove()
 {
     call("move", tr("the gimbal"), [](Camera &c) { return c.move(0, 0); });
+    setMoveSpeed(0);
     if (m_trackingPaused && m_values["autoResume"].toBool())
         m_resumeTimer.start(std::clamp(m_values["autoResumeSeconds"].toInt(), 1, 60) * 1000);
 }

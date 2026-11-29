@@ -62,9 +62,10 @@ FocusScope {
             return cur + Math.max(-r, Math.min(r, target - cur))
         }
         onTriggered: {
-            const level = Math.max(0, Math.min(3, Cam.values.smoothness))
-            const up = [1, 0.25, 0.12, 0.07][level]   // share of full speed added per tick
-            const down = [1, 0.34, 0.18, 0.1][level]
+            // One ease for everyone: full speed in about 0.4 s, stopped in
+            // about 0.3 s, so a tap is a small move and a hold isn't a jolt.
+            const up = 0.1    // share of full speed added per 40 ms tick
+            const down = 0.15
             root.curTilt = approach(root.curTilt, root.heldTilt, up, down)
             root.curPan = approach(root.curPan, root.heldPan, up, down)
             if (root.curTilt === 0 && root.curPan === 0) {

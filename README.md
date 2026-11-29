@@ -45,7 +45,8 @@ curl -fsSL https://raw.githubusercontent.com/Matt-B-007/Gimbot/main/install.sh |
 
 - **Live preview** at the sharpest quality for your window (or pick one from the quality menu): double-click anywhere to point the camera there, press and drag to steer, scroll to zoom, framing grid. While tracking, a blue frame and dot match the camera's own light
 - **Tracking switch** on the main screen, plus person (full body, upper body, close-up), group, hand, desk and whiteboard modes, field of view and style. Moving the camera by hand pauses tracking with a clear **Resume** button (or resume automatically)
-- **Smooth movement**: Fast, Normal, Smooth or Cinematic glides for double-click aiming, presets (angle and zoom together) and eased arrow keys
+- **Speeds you can see**: a Top speed for steering (aim pad, arrow keys, dragging), shown in degrees per second and how long edge to edge takes, with the live speed while you steer; and a Glide for presets, double-click and Recenter: Fast, Normal 60°/s, Smooth 30°/s or Cinematic 12°/s, with each preset's trip time on hover
+- **Preview quality** grouped into widescreen (16:9) and 4:3 sizes, each marked sharpest, smoothest or lightest
 - **Aim pad**: drag the circle to move (a little is slow, to the edge is fast; let go to stop), with the live angle beside it. Up is up and right is right everywhere, with a two-step direction check if your camera disagrees
 - **Main screen** has what you change during a call: white balance chips, focus and exposure (auto/manual), gestures, voice commands, tracking area, a profile switcher and a status line that says what the camera is doing and how to fix problems
 - **Presets** with thumbnails, Ctrl+1–3 (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, and pick which one the camera starts at

@@ -238,27 +238,22 @@ Rectangle {
                             label: qsTr("Zoom speed")
                             from: 0; to: 10; stepSize: 1
                             value: root.v.zoomSpeed
-                            valueText: root.v.zoomSpeed === 0 ? qsTr("Camera default") : root.v.zoomSpeed + " / 10"
+                            valueText: root.v.zoomSpeed === 0 ? qsTr("Camera default") : qsTr("%1 of 10 (1 slowest, the camera's own scale)").arg(root.v.zoomSpeed)
                             onMoved: (x) => Cam.set("zoomSpeed", Math.round(x))
                         }
                         SliderRow {
                             Layout.fillWidth: true
-                            label: qsTr("Manual pan and tilt speed")
+                            label: qsTr("Top speed when you steer")
+                            tip: qsTr("The aim pad, the arrow keys and dragging the picture. Arrow keys reach it in under half a second and ease to a stop.")
                             from: 10; to: 120; stepSize: 5
                             value: root.v.gimbalSpeed
-                            valueText: root.v.gimbalSpeed + "°/s"
+                            valueText: qsTr("%1°/s · edge to edge in %2 s").arg(root.v.gimbalSpeed).arg(Math.round(240 / Math.max(1, root.v.gimbalSpeed) * 10) / 10)
                             onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
                         }
                         SettingRow {
-                            label: qsTr("Movement")
-                            description: qsTr("How smoothly the camera glides for double-click aiming, presets and the arrow keys. The aim pad follows your hand directly.")
-                            Segmented {
-                                implicitWidth: 340
-                                stretch: true
-                                options: [qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")]
-                                currentIndex: root.v.smoothness
-                                onActivated: (i) => Cam.set("smoothness", i)
-                            }
+                            label: qsTr("Glide")
+                            description: qsTr("How fast presets, double-click aiming and Recenter move the camera. When you steer it yourself, Top speed applies instead.")
+                            GlideSelect { implicitWidth: 200; enabled: root.connected }
                         }
                         SettingRow {
                             label: qsTr("Camera mounted upside down")

@@ -66,12 +66,50 @@ std::vector<Choice> choices(const std::vector<Format> &formats)
             it->format = i; // same picture without decoding
         }
     }
+    for (auto &c : out) c.shape = shapeOf(c.width, c.height);
     std::sort(out.begin(), out.end(), [](const Choice &a, const Choice &b) {
+        if (a.shape != b.shape) return a.shape < b.shape;
         if (a.height != b.height) return a.height > b.height;
         if (a.width != b.width) return a.width > b.width;
         return a.fps > b.fps;
     });
+    // Advice for the widescreen sizes, the ones most people want: the
+    // sharpest, the smoothest (fastest frame rate, then the biggest), the
+    // lightest on the computer, and "lighter" for what's in between.
+    std::vector<Choice *> wide;
+    for (auto &c : out)
+        if (c.shape == Shape::Wide) wide.push_back(&c);
+    if (wide.size() >= 2) {
+        Choice *smooth = wide.front();
+        for (auto *c : wide)
+            if (c->fps > smooth->fps) smooth = c; // sorted biggest first, so the first fastest is the biggest
+        wide.front()->note = Note::Sharpest;
+        if (smooth != wide.front()) smooth->note = Note::Smoothest;
+        if (wide.back()->note == Note::None) wide.back()->note = Note::Lightest;
+        bool pastSmooth = false;
+        for (auto *c : wide) {
+            if (c == smooth)
+                pastSmooth = true;
+            else if (pastSmooth && c->note == Note::None)
+                c->note = Note::Lighter;
+        }
+    }
     return out;
+}
+
+Shape shapeOf(int width, int height)
+{
+    if (width <= 0 || height <= 0) return Shape::Other;
+    // Within a pixel or two: some cameras round odd sizes like 854x480.
+    if (std::abs(width * 9 - height * 16) <= 16) return Shape::Wide;
+    if (std::abs(width * 3 - height * 4) <= 8) return Shape::Classic;
+    return Shape::Other;
+}
+
+std::vector<Format> tiny2Formats()
+{
+    return {{1920, 1080, 60, true}, {3840, 2160, 30, true}, {1280, 720, 60, true}, {1280, 960, 60, true},
+            {1920, 1440, 60, true}, {640, 360, 30, false},  {640, 480, 25, false}};
 }
 
 int find(const std::vector<Format> &formats, int width, int height, int fps)

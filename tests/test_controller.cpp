@@ -132,6 +132,36 @@ private slots:
         QVERIFY(!insideOut);
     }
 
+    void speedNumbers()
+    {
+        cam->set("gimbalSpeed", 60);
+        QTRY_COMPARE(cam->values().value("gimbalSpeed").toInt(), 60);
+        // Full speed to the right: the top speed. Half up and half right: the
+        // two together, about 42 degrees a second.
+        cam->move(0, 1);
+        QCOMPARE(cam->moveSpeed(), 60.0);
+        cam->move(0.5, 0.5);
+        QCOMPARE(cam->moveSpeed(), 42.0);
+        cam->stopMove();
+        QCOMPARE(cam->moveSpeed(), 0.0);
+        // Glide speeds, as shown beside each choice.
+        QCOMPARE(cam->glideSpeedFor(0), 0.0); // the camera's own top speed
+        QCOMPARE(cam->glideSpeedFor(1), 60.0);
+        QCOMPARE(cam->glideSpeedFor(2), 30.0);
+        QCOMPARE(cam->glideSpeedFor(3), 12.0);
+        QCOMPARE(cam->glideSeconds(-12345), -1.0); // no such preset
+        cam->set("smoothness", 0);
+        QTRY_COMPARE(cam->values().value("smoothness").toInt(), 0);
+        if (!cam->presets().isEmpty())
+            QCOMPARE(cam->glideSeconds(cam->presets().first().toMap().value("id").toInt()), -1.0);
+        cam->set("smoothness", 2);
+        QTRY_COMPARE(cam->values().value("smoothness").toInt(), 2);
+        if (!cam->presets().isEmpty())
+            QVERIFY(cam->glideSeconds(cam->presets().first().toMap().value("id").toInt()) >= 0);
+        cam->set("smoothness", 1);
+        cam->recenter();
+    }
+
     void switchRemembersLastMode()
     {
         cam->set("mode", 3); // Hand

@@ -22,16 +22,34 @@ struct Format {
 // preferring the smoother frame rate), 1 = 720p, 2 = 1080p, 3 = 4K. Returns an index into formats, or -1 if it is empty.
 int choose(const std::vector<Format> &formats, int targetHeight, int quality);
 
+// The menu's groups, in the order shown.
+enum class Shape : int { Wide = 0, Classic = 1, Other = 2 }; // 16:9, 4:3, anything else
+
+// A word of advice beside a widescreen size.
+enum class Note : int { None = 0, Sharpest, Smoothest, Lighter, Lightest };
+
 // One entry in the preview quality menu: a resolution and frame rate the
 // camera really offers. Several formats (raw, MJPEG) can share one entry.
+//
+// Linux reports one frame-rate range per size, and Qt always runs a size at
+// the top of its range, so each size appears once, at its fastest rate.
 struct Choice {
     int width = 0, height = 0, fps = 0;
     int format = -1; // index of the best format for it (raw wins a tie)
+    Shape shape = Shape::Other;
+    Note note = Note::None;
 };
 
-// Every distinct resolution + frame rate, sharpest first, then fastest.
-// Formats below 15 fps are left out (too choppy to be worth offering).
+Shape shapeOf(int width, int height);
+
+// Every distinct resolution + frame rate, grouped 16:9, then 4:3, then
+// anything else; sharpest first within a group, then fastest. Formats below
+// 15 fps are left out (too choppy to be worth offering).
 std::vector<Choice> choices(const std::vector<Format> &formats);
+
+// What a Tiny 2 offers through Qt, for the simulated camera's menu (taken from
+// a real camera's v4l2-ctl --list-formats-ext: each size at its top rate).
+std::vector<Format> tiny2Formats();
 
 // The format for a menu entry, or -1 if this camera doesn't offer it.
 int find(const std::vector<Format> &formats, int width, int height, int fps);

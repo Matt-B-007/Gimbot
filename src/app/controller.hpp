@@ -55,6 +55,9 @@ private:
     Q_PROPERTY(double rawYaw READ rawYaw NOTIFY positionChanged)
     Q_PROPERTY(double rawPitch READ rawPitch NOTIFY positionChanged)
     Q_PROPERTY(bool trackingPaused READ trackingPaused NOTIFY trackingPausedChanged)
+    // How fast the camera is being steered by hand right now, in degrees per
+    // second (0 when it isn't): the aim pad, arrow keys or dragging the picture.
+    Q_PROPERTY(double moveSpeed READ moveSpeed NOTIFY moveSpeedChanged)
     Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY activeProfileChanged)
     Q_PROPERTY(bool livePosition READ livePosition WRITE setLivePosition NOTIFY livePositionChanged)
     Q_PROPERTY(QStringList profiles READ profiles NOTIFY profilesChanged)
@@ -120,6 +123,13 @@ public:
     Q_INVOKABLE QVariantMap padSpeed(double dx, double dy, double radius) const;
     // Start moving at the pad's speeds (screen frame), or stop at 0, 0.
     Q_INVOKABLE void movePad(double dx, double dy, double radius);
+    // Glide speed in degrees per second for a Glide setting (0 Fast .. 3
+    // Cinematic); 0 means the camera's own top speed.
+    Q_INVOKABLE double glideSpeedFor(int level) const;
+    // About how many seconds the camera takes to glide to a preset at the
+    // current Glide setting; -1 when it moves at the camera's top speed.
+    Q_INVOKABLE double glideSeconds(int presetId) const;
+    double moveSpeed() const { return m_moveSpeed; }
     Q_INVOKABLE void zoomBy(int delta);
 
     // Tracking on/off. Turning it on returns to the last mode used.
@@ -172,6 +182,7 @@ signals:
     void livePositionChanged();
     void profilesChanged();
     void trackingPausedChanged();
+    void moveSpeedChanged();
     void activeProfileChanged();
     void errorOccurred(const QString &message);
     // Something was changed that can be undone with undo().
@@ -224,6 +235,8 @@ private:
     bool m_positionPending = false;
     QString m_model, m_serial, m_firmware;
     double m_yaw = 0, m_pitch = 0; // SDK frame
+    double m_moveSpeed = 0;
+    void setMoveSpeed(double v);
     bool m_trackingPaused = false;
     bool m_internalSet = false; // set() called by the app itself, not the user
     QString m_activeProfile;

@@ -266,7 +266,7 @@ ApplicationWindow {
                 { title: qsTr("Keyboard shortcuts"), hint: "?", icon: "help", keywords: "keys hotkeys", run: () => shortcutsDialog.open() },
                 { title: qsTr("Show the tour"), icon: "help", keywords: "help tips intro", run: () => window.startTour() },
                 { title: qsTr("Check movement directions"), icon: "move", keywords: "invert reversed up down", run: () => directionCheck.open() },
-                { title: qsTr("Movement: %1").arg([qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")][(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
+                { title: qsTr("Glide: %1").arg([qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")][(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide movement presets", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
                 { title: qsTr("Uninstall Gimbot"), icon: "power", keywords: "remove delete", run: () => uninstallDialog.open() },
                 { title: qsTr("About Gimbot"), icon: "info", run: () => about.open() },
                 { title: qsTr("Quit Gimbot"), hint: "Ctrl Q", icon: "power", run: () => Qt.quit() }

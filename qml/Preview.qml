@@ -30,7 +30,24 @@ Rectangle {
     readonly property string choice: Cam.values.previewChoice || ""
     readonly property bool autoQuality: choice.length === 0
     // What the camera really offers, for the menu.
-    readonly property var formatChoices: root.device !== null ? Platform.previewChoices(root.device) : []
+    // (The simulated camera has no video, so it shows what a Tiny 2 offers.)
+    readonly property var formatChoices: root.device !== null ? Platform.previewChoices(root.device)
+                                        : Cam.simulated ? Platform.simulatedPreviewChoices() : []
+    // The menu: Auto, then a heading before each shape's group, then a note.
+    readonly property var menuRows: {
+        const rows = [{ kind: "choice", key: "", label: root.autoQuality && root.currentLabel.length > 0
+                                                        ? qsTr("Auto (now %1)").arg(root.currentLabel)
+                                                        : qsTr("Auto (sharpest for this window)"), note: "" }]
+        const headings = [qsTr("Widescreen (16:9)"), qsTr("4:3 · a taller picture, with black bars at the sides"), qsTr("Other sizes")]
+        let shape = -1
+        for (const c of formatChoices) {
+            if (c.shape !== shape) { shape = c.shape; rows.push({ kind: "heading", key: "h" + shape, label: headings[shape] || "", note: "" }) }
+            rows.push({ kind: "choice", key: c.key, label: c.label, note: c.note })
+        }
+        rows.push({ kind: "footnote", key: "f", label: formatChoices.length === 0 ? qsTr("More choices appear when the camera's video is available")
+                                                                                 : qsTr("This preview only; Zoom, OBS and other apps choose their own"), note: "" })
+        return rows
+    }
     readonly property string currentLabel: videoRunning && videoSize.width > 0
         ? Platform.formatLabel(videoSize.width, videoSize.height, Math.round(videoFps)) : ""
     readonly property int targetHeight: Math.round(height * Screen.devicePixelRatio)
@@ -383,7 +400,7 @@ Rectangle {
                     focusPolicy: Qt.StrongFocus
                     Accessible.name: qsTr("Preview quality: %1").arg(qText.text)
                     onClicked: qualityMenu.popup(qualityBtn, 0, qualityBtn.height + 6)
-                    Tip { visible: qualityBtn.hovered && !qualityMenu.visible; text: qsTr("Resolution and frame rate of this preview only; Zoom, OBS and other apps choose their own. 30 fps can look brighter in a dim room.") }
+                    Tip { visible: qualityBtn.hovered && !qualityMenu.visible; text: qsTr("Resolution and frame rate of this preview only; Zoom, OBS and other apps choose their own.") }
                     background: Rectangle {
                         radius: 14
                         color: qualityBtn.hovered || qualityMenu.visible ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
@@ -423,24 +440,21 @@ Rectangle {
 
     StyledMenu {
         id: qualityMenu
-        // Auto first, then every resolution and frame rate the camera offers.
+        // Auto first, then each size the camera offers (at its fastest
+        // rate), grouped 16:9, then 4:3.
         Instantiator {
-            model: [{ key: "", label: root.autoQuality && root.currentLabel.length > 0
-                                     ? qsTr("Auto (now %1)").arg(root.currentLabel)
-                                     : qsTr("Auto (sharpest for this window)") }].concat(root.formatChoices)
+            model: root.menuRows
             delegate: MenuEntry {
-                required property int index
                 required property var modelData
-                text: (root.choice === modelData.key ? "✓  " : "     ") + modelData.label
-                onTriggered: Cam.set("previewChoice", modelData.key)
+                readonly property bool isChoice: modelData.kind === "choice"
+                kind: modelData.kind
+                text: (isChoice ? (root.choice === modelData.key ? "✓  " : "     ") : "") + modelData.label
+                note: modelData.note
+                enabled: isChoice
+                onTriggered: if (isChoice) Cam.set("previewChoice", modelData.key)
             }
             onObjectAdded: (index, object) => qualityMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => qualityMenu.removeItem(object)
-        }
-        MenuEntry {
-            visible: root.formatChoices.length === 0
-            text: qsTr("     More choices appear when the camera's video is available")
-            enabled: false
         }
     }
 

@@ -114,6 +114,8 @@ public:
     // The resolutions and frame rates this camera really offers, for the
     // preview quality menu: [{key, label, width, height, fps}], sharpest first.
     Q_INVOKABLE QVariantList previewChoices(const QCameraDevice &device) const;
+    // The menu a Tiny 2 would show, for the simulated camera (which has no video).
+    Q_INVOKABLE QVariantList simulatedPreviewChoices() const;
     // "1080p · 60 fps", "4K · 30 fps", "1280×800 · 30 fps"…
     Q_INVOKABLE QString formatLabel(int width, int height, int fps) const;
 

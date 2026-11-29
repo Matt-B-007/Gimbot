@@ -3,6 +3,31 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.18 (2026-11-28)
+Clearer speeds, with numbers, and a tidier preview quality menu.
+- **Top speed** (on the Aim card and in Settings): how fast the aim pad, the
+  arrow keys and dragging the picture go at full reach, shown in degrees per
+  second and how long the camera takes to turn from one side to the other
+  (for example "60°/s · edge to edge in 4 s").
+- **Live speed:** while you steer, the Aim card shows how fast the camera is
+  moving ("Moving 32°/s"), and the pad's hint names its top speed.
+- **Glide,** next to Presets: how fast presets, double-click aiming and
+  Recenter move the camera, with each choice's speed: Fast (the camera's top
+  speed), Normal 60°/s, Smooth 30°/s, Cinematic 12°/s. It used to be called
+  Movement and sat under the aim pad, which it never affected. Hovering a
+  preset says how long the trip will take.
+- **Arrow keys** have one gentle ease: full speed in under half a second, and
+  they ease to a stop.
+- **Zoom speed** says what its numbers mean: 1 is slowest and 10 fastest, on
+  the camera's own scale.
+- **Preview quality** is grouped into widescreen (16:9) and 4:3 sizes. The
+  widescreen ones are marked sharpest, smoothest, lighter on your computer or
+  lightest, and the menu says it changes this preview only. Each size is
+  offered at its fastest frame rate: Qt, which plays the video, always runs a
+  size at the top of what the camera offers, so a "30 fps" choice wouldn't
+  change anything yet. The tooltip no longer claims 30 fps looks brighter.
+- The simulated camera's quality menu shows what a real Tiny 2 offers.
+
 ## 0.1.0-beta.17 (2026-11-28)
 Fixes for the 30 problems found by going through every screen of beta.16.
 - **Up-and-down drags work again.** The page's scrolling was taking them

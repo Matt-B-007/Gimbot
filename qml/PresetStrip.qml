@@ -27,9 +27,11 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         Text {
-            text: Cam.presets.length >= Cam.maxPresets
-                  ? qsTr("Click to go · right-click for options · the camera holds %1, so delete one to save another").arg(Cam.maxPresets)
-                  : qsTr("Click to go · drag to reorder · right-click for options")
+            id: hint
+            // Short, now that Glide shares the row.
+            visible: root.width >= 840 // in a narrow window there's no room; cut short it would only confuse
+            text: Cam.presets.length >= Cam.maxPresets ? qsTr("Full: the camera holds %1").arg(Cam.maxPresets)
+                                                       : qsTr("Click to go · right-click for more")
             color: Theme.textMuted
             font.family: Theme.font
             font.pixelSize: Theme.small
@@ -37,7 +39,20 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 8
         }
+        Item { Layout.fillWidth: true; visible: !hint.visible } // keeps the choices on the right
         Text {
+            text: qsTr("Glide")
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: Theme.small + 1
+        }
+        GlideSelect {
+            id: startGlide
+            implicitWidth: 170
+            enabled: Cam.connected
+        }
+        Text {
+            Layout.leftMargin: 8
             text: qsTr("Camera starts at")
             color: Theme.textMuted
             font.family: Theme.font
@@ -90,6 +105,19 @@ ColumnLayout {
                 corner: 14
                 Accessible.name: qsTr("Go to preset %1").arg(modelData.name)
                 onClicked: Cam.goToPreset(modelData.id)
+                // How long the trip takes at the current Glide. Where the
+                // camera is and the Glide are passed in so the text updates
+                // as they change.
+                function tripText(pan, tilt, level) {
+                    const seconds = Cam.glideSeconds(modelData.id)
+                    if (seconds < 0) return qsTr("Goes there at the camera's top speed")
+                    if (seconds < 0.5) return qsTr("The camera is already about here")
+                    return qsTr("About %1 s at %2").arg(Math.max(1, Math.round(seconds))).arg(startGlide.names[Math.max(0, Math.min(3, level))])
+                }
+                Tip {
+                    visible: card.hovered && !drag.active && Cam.connected
+                    text: card.hovered ? card.tripText(Cam.pan, Cam.tilt, Cam.values.smoothness) : ""
+                }
                 // Drag to reorder.
                 z: drag.active ? 10 : 0
                 opacity: drag.active ? 0.85 : 1

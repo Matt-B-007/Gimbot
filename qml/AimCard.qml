@@ -28,6 +28,8 @@ Card {
     readonly property real shownPan: Cam.pan
     readonly property real shownTilt: Cam.tilt
 
+    // The camera turns 240 degrees from one side to the other.
+    function edgeSeconds(speed) { return speed > 0 ? Math.round(240 / speed * 10) / 10 : 0 }
     function fmt(v) { return (v > 0.05 ? "+" : "") + v.toFixed(1) + "°" }
 
     RowLayout {
@@ -60,7 +62,16 @@ Card {
                 }
             }
             Text {
-                text: qsTr("Drag the circle: a little is slow, to the edge is fast. Let go to stop.")
+                // While the camera is being steered by hand: how fast, live.
+                text: Cam.moveSpeed > 0 ? qsTr("Moving %1°/s").arg(Cam.moveSpeed) : qsTr("Still")
+                color: Cam.moveSpeed > 0 ? Theme.accentText : Theme.textFaint
+                font.family: Theme.font
+                font.pixelSize: Theme.small
+                font.weight: Font.DemiBold
+                Accessible.ignored: true // the readouts already say where it points
+            }
+            Text {
+                text: qsTr("Drag the circle: the further, the faster, up to %1°/s. Let go to stop.").arg(Cam.values.gimbalSpeed)
                 color: Theme.textFaint
                 font.family: Theme.font
                 font.pixelSize: Theme.small - 1
@@ -111,45 +122,25 @@ Card {
         }
     }
 
-    ColumnLayout {
-        spacing: 8
+    // How fast the pad, the arrow keys and dragging the picture go at full reach.
+    SliderRow {
         Layout.fillWidth: true
-        Text { text: qsTr("Movement"); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small }
-        Segmented {
-            Layout.fillWidth: true
-            stretch: true
-            options: [qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")]
-            tips: [qsTr("Jump straight to the new spot"), qsTr("Quick glide"), qsTr("Slow, gentle glide"),
-                   qsTr("Very slow glide, good for live streams")]
-            accessibleName: qsTr("Movement smoothness")
-            currentIndex: Cam.values.smoothness
-            onActivated: (i) => Cam.set("smoothness", i)
-        }
-        Text {
-            text: qsTr("For double-click aiming, presets and the arrow keys.")
-            color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.small
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
-        }
+        label: qsTr("Top speed")
+        from: 10; to: 120; stepSize: 5
+        value: Cam.values.gimbalSpeed
+        valueText: qsTr("%1°/s · edge to edge in %2 s").arg(Cam.values.gimbalSpeed).arg(root.edgeSeconds(Cam.values.gimbalSpeed))
+        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Glide, beside Presets.")
+        onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
     }
 
     more: [
         SliderRow {
             Layout.fillWidth: true
-            label: qsTr("Arrow key and drag speed")
-            from: 10; to: 120; stepSize: 5
-            value: Cam.values.gimbalSpeed
-            valueText: Cam.values.gimbalSpeed + "°/s"
-            onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
-        },
-        SliderRow {
-            Layout.fillWidth: true
             label: qsTr("Zoom speed")
             from: 0; to: 10; stepSize: 1
             value: Cam.values.zoomSpeed
-            valueText: Cam.values.zoomSpeed === 0 ? qsTr("Camera default") : Cam.values.zoomSpeed + " / 10"
+            valueText: Cam.values.zoomSpeed === 0 ? qsTr("Camera default") : qsTr("%1 of 10").arg(Cam.values.zoomSpeed)
+            tip: qsTr("1 is slowest and 10 fastest, on the camera's own scale")
             onMoved: (x) => Cam.set("zoomSpeed", Math.round(x))
         }
     ]

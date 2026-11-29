@@ -383,6 +383,7 @@ private slots:
                                       {1920, 1080, 5, false}, {3840, 2160, 30, true}, {3840, 2160, 15, false}};
         const auto list = preview::choices(tiny2);
         // Sharpest first, then fastest; one entry per resolution + frame rate.
+        // All of these are 16:9, so they share one group.
         QCOMPARE(int(list.size()), 7);
         QCOMPARE(list[0].height, 2160);
         QCOMPARE(list[0].fps, 30);
@@ -399,6 +400,38 @@ private slots:
         QCOMPARE(preview::find(tiny2, 3840, 2160, 60), -1);
         QCOMPARE(preview::find(tiny2, 2560, 1440, 30), -1);
         QVERIFY(preview::choices({}).empty());
+    }
+
+    void previewMenuGroups()
+    {
+        // A real Tiny 2, as Qt reports it on Linux: each size once, at its top rate.
+        const auto list = preview::choices(preview::tiny2Formats());
+        QCOMPARE(int(list.size()), 7);
+        const auto at = [&](int i) {
+            return QStringLiteral("%1x%2@%3").arg(list[i].width).arg(list[i].height).arg(list[i].fps);
+        };
+        // Widescreen first, biggest first; then 4:3.
+        QCOMPARE(at(0), QStringLiteral("3840x2160@30"));
+        QCOMPARE(at(1), QStringLiteral("1920x1080@60"));
+        QCOMPARE(at(2), QStringLiteral("1280x720@60"));
+        QCOMPARE(at(3), QStringLiteral("640x360@30"));
+        QCOMPARE(at(4), QStringLiteral("1920x1440@60"));
+        QCOMPARE(at(5), QStringLiteral("1280x960@60"));
+        QCOMPARE(at(6), QStringLiteral("640x480@25"));
+        for (int i = 0; i < 4; ++i) QCOMPARE(list[i].shape, preview::Shape::Wide);
+        for (int i = 4; i < 7; ++i) QCOMPARE(list[i].shape, preview::Shape::Classic);
+        // Advice only on the widescreen sizes.
+        QCOMPARE(list[0].note, preview::Note::Sharpest);
+        QCOMPARE(list[1].note, preview::Note::Smoothest);
+        QCOMPARE(list[2].note, preview::Note::Lighter);
+        QCOMPARE(list[3].note, preview::Note::Lightest);
+        for (int i = 4; i < 7; ++i) QCOMPARE(list[i].note, preview::Note::None);
+        // Shapes, allowing for sizes rounded by a pixel or two.
+        QCOMPARE(preview::shapeOf(854, 480), preview::Shape::Wide);
+        QCOMPARE(preview::shapeOf(800, 600), preview::Shape::Classic);
+        QCOMPARE(preview::shapeOf(1080, 1080), preview::Shape::Other);
+        // One widescreen size: no advice to give.
+        QCOMPARE(preview::choices({{1920, 1080, 30, true}})[0].note, preview::Note::None);
     }
 
     void versions()
