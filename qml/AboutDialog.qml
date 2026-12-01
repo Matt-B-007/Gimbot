@@ -17,7 +17,7 @@ Sheet {
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: "gimbot"
+            text: "Gimbot"
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: 34

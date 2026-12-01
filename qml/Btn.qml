@@ -15,6 +15,7 @@ Button {
 
     readonly property color fg: !enabled ? Theme.textFaint
                               : variant === "primary" ? Theme.accentInk
+                              : variant === "destructive" ? (Theme.dark ? Theme.inkDark : Theme.inkLight)
                               : variant === "danger" ? Theme.danger
                               : variant === "outline" ? Theme.accentText
                               : variant === "ghost" ? Theme.textMuted
@@ -26,7 +27,7 @@ Button {
     implicitWidth: text.length > 0 ? implicitContentWidth + leftPadding + rightPadding : implicitHeight
     font.family: Theme.font
     font.pixelSize: compact ? Theme.small + 1 : Theme.fontSize
-    font.weight: variant === "primary" ? Font.DemiBold : Font.Medium
+    font.weight: variant === "primary" || variant === "destructive" ? Font.DemiBold : Font.Medium
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.name: text.length > 0 ? text : tip
@@ -73,11 +74,14 @@ Button {
         color: {
             if (control.variant === "primary")
                 return control.down ? Qt.darker(Theme.accent, 1.1) : control.hovered ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
+            // A dialog's main action when it erases or removes something.
+            if (control.variant === "destructive")
+                return control.down ? Qt.darker(Theme.danger, 1.1) : control.hovered ? Qt.lighter(Theme.danger, 1.06) : Theme.danger
             if (control.variant === "ghost" || control.variant === "outline" || control.variant === "danger")
                 return control.down || control.hovered ? Theme.hover : "transparent"
             return control.down ? Theme.sunken : control.hovered ? Qt.lighter(Theme.surface2, Theme.dark ? 1.15 : 0.98) : Theme.surface2
         }
-        border.width: control.variant === "primary" || control.variant === "ghost" ? 0 : 1
+        border.width: control.variant === "primary" || control.variant === "destructive" || control.variant === "ghost" ? 0 : 1
         border.color: control.variant === "outline" ? Theme.accent
                     : control.variant === "danger" ? Theme.danger : Theme.border
         Behavior on color { ColorAnimation { duration: Theme.fast } }

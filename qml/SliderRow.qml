@@ -14,6 +14,7 @@ ColumnLayout {
     property real value: 0
     property bool dim: false
     property string tip: ""
+    property bool showHeader: true // off when the label and value are shown elsewhere
     signal moved(real value)
 
     spacing: 8
@@ -21,6 +22,7 @@ ColumnLayout {
     Behavior on opacity { NumberAnimation { duration: Theme.fast } }
 
     RowLayout {
+        visible: root.showHeader
         Layout.fillWidth: true
         Text {
             text: root.label

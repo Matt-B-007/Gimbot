@@ -49,15 +49,15 @@ ColumnLayout {
                 onClicked: Cam.set("sleepPicture", pic.index)
                 background: Rectangle {
                     radius: 8
-                    color: pic.chosen ? (root.onVideo ? "#1a212c" : Theme.accentSoft) : pic.hovered ? root.hoverFill : root.fill
-                    border.width: pic.chosen || pic.visualFocus ? 2 : 1
-                    border.color: pic.chosen || pic.visualFocus ? Theme.accent : root.line
+                    color: pic.chosen ? (root.onVideo ? Theme.selFillVideo : Theme.selFill) : pic.hovered ? root.hoverFill : root.fill
+                    border.width: pic.visualFocus ? 2 : 1
+                    border.color: pic.visualFocus ? Theme.accent : pic.chosen ? (root.onVideo ? Theme.selEdgeVideo : Theme.selEdge) : root.line
                 }
                 contentItem: Text {
                     text: qsTr("Picture %1").arg(pic.index + 1)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: pic.chosen ? root.ink : root.muted
+                    color: pic.chosen ? (root.onVideo ? Theme.selTextVideo : Theme.selText) : root.muted
                     font.family: Theme.font
                     font.pixelSize: Theme.small
                     font.weight: Font.DemiBold
@@ -80,9 +80,9 @@ ColumnLayout {
             onClicked: Cam.set("sleepPictureMirrored", !Cam.values.sleepPictureMirrored)
             background: Rectangle {
                 radius: 8
-                color: mirror.on ? (root.onVideo ? "#1a212c" : Theme.accentSoft) : mirror.hovered ? root.hoverFill : "transparent"
-                border.width: mirror.on || mirror.visualFocus ? 2 : 1
-                border.color: mirror.on || mirror.visualFocus ? Theme.accent : root.line
+                color: mirror.on ? (root.onVideo ? Theme.selFillVideo : Theme.selFill) : mirror.hovered ? root.hoverFill : "transparent"
+                border.width: mirror.visualFocus ? 2 : 1
+                border.color: mirror.visualFocus ? Theme.accent : mirror.on ? (root.onVideo ? Theme.selEdgeVideo : Theme.selEdge) : root.line
             }
             contentItem: Text {
                 id: mirrorText

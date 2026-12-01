@@ -64,9 +64,9 @@ Rectangle {
                 onClicked: root.pageRequested(navButton.modelData.page)
                 background: Rectangle {
                     radius: 12
-                    color: navButton.current ? Theme.accentSoft : navButton.hovered ? Theme.hover : "transparent"
-                    border.width: navButton.visualFocus ? 2 : 0
-                    border.color: Theme.accent
+                    color: navButton.current ? Theme.selFill : navButton.hovered ? Theme.hover : "transparent"
+                    border.width: navButton.visualFocus ? 2 : navButton.current ? 1 : 0
+                    border.color: navButton.visualFocus ? Theme.accent : Theme.selEdge
                 }
                 contentItem: ColumnLayout {
                     spacing: 4
@@ -74,12 +74,12 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         name: navButton.modelData.icon
                         size: 22
-                        color: navButton.current ? Theme.accentText : Theme.textMuted
+                        color: navButton.current ? Theme.selText : Theme.textMuted
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: navButton.modelData.label
-                        color: navButton.current ? Theme.accentText : Theme.textMuted
+                        color: navButton.current ? Theme.selText : Theme.textMuted
                         font.family: Theme.font
                         font.pixelSize: 11
                         font.weight: Font.Medium

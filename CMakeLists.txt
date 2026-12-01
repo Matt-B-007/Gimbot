@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(gimbot VERSION 0.1.0 LANGUAGES CXX)
 # The full version, including any pre-release part. project() only accepts
 # numbers, so this is what the app, the installer and the package use.
-set(GIMBOT_VERSION "0.1.0-beta.18")
+set(GIMBOT_VERSION "0.1.0-beta.19")
 if(NOT GIMBOT_VERSION MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
     message(FATAL_ERROR "GIMBOT_VERSION (${GIMBOT_VERSION}) must start with the project version (${PROJECT_VERSION})")
 endif()
@@ -217,10 +217,10 @@ if(BUILD_GUI)
             qml/AimCard.qml qml/TrackingCard.qml qml/ImageCard.qml qml/Banner.qml
             qml/CommandPalette.qml qml/ReportDialog.qml qml/AboutDialog.qml
             qml/NameDialog.qml qml/ConfirmDialog.qml qml/UpdateDialog.qml qml/Sheet.qml qml/Toasts.qml
-            qml/NavRail.qml qml/SleepPicturePicker.qml qml/StatusLightCard.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
+            qml/NavRail.qml qml/SleepPicturePicker.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
             qml/SliderRow.qml qml/Select.qml qml/Card.qml qml/SettingRow.qml qml/Field.qml
             qml/Kbd.qml qml/StyledMenu.qml qml/AbstractButtonLike.qml
-            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/StatusStrip.qml qml/Tour.qml
+            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Tour.qml
             qml/DirectionCheck.qml qml/UninstallDialog.qml qml/ShortcutsDialog.qml
         RESOURCES
             qml/icons/gimbot.svg

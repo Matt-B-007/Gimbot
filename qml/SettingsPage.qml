@@ -22,6 +22,7 @@ Rectangle {
     signal openTour()
     signal openDirectionCheck()
     signal openUninstall()
+    signal drawArea() // open the tracking area on the Studio picture
 
     readonly property bool connected: Cam.connected
     readonly property var v: Cam.values
@@ -64,36 +65,17 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        RowLayout { // header
+        RowLayout { // header: the same as the Studio's (Esc goes back)
             Layout.fillWidth: true
-            Layout.margins: 20
-            Layout.topMargin: 14
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+            Layout.topMargin: 16
             Layout.bottomMargin: 14
             spacing: 12
-            IconBtn { iconName: "chevron-left"; tip: qsTr("Back (Esc)"); onClicked: root.back() }
-            Text { text: qsTr("Settings"); color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.Bold }
+            Text { text: qsTr("Settings"); color: Theme.text; font.family: Theme.displayFont; font.pixelSize: 24; font.weight: Font.DemiBold }
+            CameraChip {}
             Item { Layout.fillWidth: true }
-            Rectangle {
-                implicitHeight: 32
-                implicitWidth: deviceChip.implicitWidth + 24
-                radius: 16
-                color: Theme.surface
-                border.color: Theme.border
-                RowLayout {
-                    id: deviceChip
-                    anchors.centerIn: parent
-                    spacing: 8
-                    Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: root.connected ? Theme.success : Theme.textFaint }
-                    Text {
-                        text: root.connected ? qsTr("%1 · detected automatically").arg(Cam.model) : qsTr("No camera connected")
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.small + 1
-                    }
-                }
-            }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
 
         RowLayout {
             Layout.fillWidth: true
@@ -127,19 +109,19 @@ Rectangle {
                     selected: root.currentSection === modelData.id
                     background: Rectangle {
                         radius: Theme.radiusSm + 2
-                        color: navItem.selected ? Theme.surface2 : navItem.hovered ? Theme.hover : "transparent"
-                        border.width: navItem.visualFocus ? 2 : 0
-                        border.color: Theme.accent
+                        color: navItem.selected ? Theme.selFill : navItem.hovered ? Theme.hover : "transparent"
+                        border.width: navItem.visualFocus ? 2 : navItem.selected ? 1 : 0
+                        border.color: navItem.visualFocus ? Theme.accent : Theme.selEdge
                     }
                     onClicked: root.scrollTo(modelData.id, true)
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         spacing: 10
-                        Icon { name: navItem.modelData.icon; size: 16; color: navItem.selected ? Theme.accentText : Theme.textMuted }
+                        Icon { name: navItem.modelData.icon; size: 16; color: navItem.selected ? Theme.selText : Theme.textMuted }
                         Text {
                             text: navItem.modelData.label
-                            color: navItem.selected ? Theme.text : Theme.textMuted
+                            color: navItem.selected ? Theme.selText : Theme.textMuted
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize
                             font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -170,41 +152,47 @@ Rectangle {
                     Section {
                         sectionId: "device"
                         navGroup: "camera"
-                        title: qsTr("Camera")
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2
-                            columnSpacing: 16
-                            rowSpacing: 14
-                            Repeater {
-                                model: [{ k: qsTr("Model"), v: root.connected ? Cam.model : "—" },
-                                        { k: qsTr("Serial number"), v: root.connected ? Cam.serial : "—" },
-                                        { k: qsTr("Firmware"), v: root.connected ? Cam.firmware : "—" },
-                                        { k: qsTr("Firmware updates"), v: qsTr("OBSBOT Center on Windows or macOS (the SDK can't update firmware)") },
-                                        { k: qsTr("Gimbot"), v: Platform.version }]
-                                ColumnLayout {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 1
-                                    spacing: 2
-                                    Text { text: parent.modelData.k; color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small }
-                                    Text {
-                                        text: parent.modelData.v
-                                        color: Theme.text
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSize
-                                        wrapMode: Text.WordWrap
-                                        Layout.fillWidth: true
-                                    }
-                                }
+                        title: qsTr("About this camera")
+                        // Facts about the camera, one per row. (Not a Repeater in a
+                        // GridLayout with wrapping text: on Qt 6.4 that re-entered its
+                        // own layout pass when the window narrowed, and crashed.)
+                        Fact { label: qsTr("Model"); value: root.connected ? Cam.model : "—" }
+                        Fact { label: qsTr("Serial number"); value: root.connected ? Cam.serial : "—" }
+                        Fact {
+                            label: qsTr("Firmware")
+                            value: root.connected ? Cam.firmware : "—"
+                            description: qsTr("Firmware updates need OBSBOT Center on Windows or macOS: the SDK can't update firmware.")
+                        }
+                        Fact { label: qsTr("Gimbot"); value: Platform.version }
+                        // The camera's status light: shown, not set (the SDK can read
+                        // its level but has no way to change it).
+                        SettingRow {
+                            label: qsTr("Status light")
+                            description: qsTr("Its brightness, Off or 1 to 3. The OBSBOT SDK can read it but not change it: set it in OBSBOT Center on Windows or macOS.")
+                            divider: false
+                            Text {
+                                text: !root.connected || root.v.ledLevel < 0 ? "—" : root.v.ledLevel === 0 ? qsTr("Off") : qsTr("Level %1 of 3").arg(root.v.ledLevel)
+                                color: Theme.textMuted
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize
                             }
                         }
+                    }
+
+                    // ------------------------------------------------ sdk
+                    Section {
+                        sectionId: "sdk"
+                        navGroup: "camera"
+                        title: qsTr("OBSBOT SDK")
+                        help: qsTr("The camera maker's library that Gimbot is built with. Gimbot keeps a copy so updates can rebuild without your Downloads folder.")
                         SettingRow {
                             id: sdkRow
                             readonly property string saved: Platform.savedSdk
                             readonly property string savedVersion: saved.replace(/^libdev_?v?/, "").replace(/\.zip$/, "")
                             readonly property bool newer: saved.length > 0 && savedVersion !== Platform.sdkVersion
-                            label: qsTr("OBSBOT SDK %1").arg(Platform.sdkVersion)
+                            label: qsTr("Built with version %1").arg(Platform.sdkVersion)
+                            divider: false
+                            showDescription: true
                             description: saved.length > 0
                                 ? (newer ? qsTr("Saved: %1 (newer than this build). Rebuild Gimbot to use it.").arg(saved)
                                          : qsTr("Saved in Gimbot's folder: %1. You can delete it from Downloads.").arg(saved))
@@ -220,12 +208,6 @@ Rectangle {
                                 onClicked: { Updater.rebuild(); root.openUpdate() }
                             }
                         }
-                        SettingRow {
-                            label: qsTr("Reset to factory settings")
-                            description: qsTr("Erases presets and every camera setting")
-                            divider: false
-                            Btn { text: qsTr("Reset camera…"); variant: "danger"; compact: true; enabled: root.connected; onClicked: root.confirmFactoryReset() }
-                        }
                     }
 
                     // ------------------------------------------------ movement
@@ -233,14 +215,7 @@ Rectangle {
                         sectionId: "motion"
                         navGroup: "camera"
                         title: qsTr("Movement and zoom")
-                        SliderRow {
-                            Layout.fillWidth: true
-                            label: qsTr("Zoom speed")
-                            from: 0; to: 10; stepSize: 1
-                            value: root.v.zoomSpeed
-                            valueText: root.v.zoomSpeed === 0 ? qsTr("Camera default") : qsTr("%1 of 10 (1 slowest, the camera's own scale)").arg(root.v.zoomSpeed)
-                            onMoved: (x) => Cam.set("zoomSpeed", Math.round(x))
-                        }
+                        ZoomSpeedRow { Layout.fillWidth: true }
                         SliderRow {
                             Layout.fillWidth: true
                             label: qsTr("Top speed when you steer")
@@ -285,7 +260,7 @@ Rectangle {
                     Section {
                         sectionId: "tracking"
                         title: qsTr("Tracking")
-                        subtitle: qsTr("How the camera behaves while it follows you.")
+                        help: qsTr("How the camera behaves while it follows you.")
                         SettingRow {
                             label: qsTr("Zoom in automatically while tracking")
                             Toggle { checked: root.v.autoZoom; onToggled: Cam.set("autoZoom", checked) }
@@ -311,7 +286,7 @@ Rectangle {
                         sectionId: "area"
                         navGroup: "tracking"
                         title: qsTr("Tracking area")
-                        subtitle: qsTr("Keep tracking inside a set area, so the camera never turns toward a window or a door.")
+                        help: qsTr("Keep tracking inside a set area, so the camera never turns toward a window or a door.")
                         SettingRow {
                             label: qsTr("Guide light while adjusting the tracking area")
                             description: qsTr("The camera's light shows a pattern while you change the area")
@@ -324,47 +299,11 @@ Rectangle {
                             onToggled: Cam.set("zoneEnabled", checked)
                         }
 
-                        Rectangle { // picture of the area
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: width / 2.6
-                            radius: Theme.radius
-                            color: Theme.sunken
-                            border.color: Theme.border
-                            clip: true
-                            readonly property real yawRange: 120
-                            readonly property real pitchRange: 90
-                            Rectangle { x: parent.width / 2; width: 1; height: parent.height; color: Theme.border }
-                            Rectangle { y: parent.height / 2; height: 1; width: parent.width; color: Theme.border }
-                            Rectangle {
-                                readonly property real l: (root.v.zoneYawMin + parent.yawRange) / (2 * parent.yawRange)
-                                readonly property real r: (root.v.zoneYawMax + parent.yawRange) / (2 * parent.yawRange)
-                                readonly property real t: (root.v.zonePitchMin + parent.pitchRange) / (2 * parent.pitchRange)
-                                readonly property real b: (root.v.zonePitchMax + parent.pitchRange) / (2 * parent.pitchRange)
-                                x: parent.width * l
-                                width: parent.width * Math.max(0, r - l)
-                                y: parent.height * t
-                                height: parent.height * Math.max(0, b - t)
-                                radius: 8
-                                color: root.v.zoneEnabled ? Theme.accentSoft : "transparent"
-                                border.width: 1.5
-                                border.color: root.v.zoneEnabled ? Theme.accent : Theme.textFaint
-                                Behavior on x { NumberAnimation { duration: Theme.fast } }
-                                Behavior on width { NumberAnimation { duration: Theme.fast } }
-                                Behavior on y { NumberAnimation { duration: Theme.fast } }
-                                Behavior on height { NumberAnimation { duration: Theme.fast } }
-                                Text { x: 8; y: 6; text: qsTr("Tracking area"); color: Theme.accentText; font.family: Theme.font; font.pixelSize: 11 }
-                            }
-                            Rectangle { // where the camera points now
-                                width: 12; height: 12; radius: 6
-                                color: Theme.text
-                                // The area uses the SDK's frame: yaw + is your right, pitch + is down.
-                                x: parent.width * (Cam.rawYaw + parent.yawRange) / (2 * parent.yawRange) - 6
-                                y: parent.height * (Cam.rawPitch + parent.pitchRange) / (2 * parent.pitchRange) - 6
-                            }
-                            Text { x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; text: qsTr("Your left"); color: Theme.textFaint; font.family: Theme.font; font.pixelSize: 11 }
-                            Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; text: qsTr("Your right"); color: Theme.textFaint; font.family: Theme.font; font.pixelSize: 11 }
+                        SettingRow {
+                            label: qsTr("Draw it on the picture")
+                            description: qsTr("Drag its corners over the live picture, with the whole turning range below it")
+                            Btn { text: qsTr("Draw on the picture"); iconName: "area"; compact: true; enabled: root.connected && !root.v.asleep; onClicked: root.drawArea() }
                         }
-
                         GridLayout {
                             Layout.fillWidth: true
                             columns: 2
@@ -377,7 +316,7 @@ Rectangle {
                                 from: -120; to: 0; stepSize: 1
                                 value: root.v.zoneYawMin
                                 valueText: Math.round(-root.v.zoneYawMin) + "°"
-                                onMoved: (x) => Cam.set("zoneYawMin", Math.round(x))
+                                onMoved: (x) => Cam.setZoneEdges(Math.round(x), root.v.zoneYawMax, root.v.zonePitchMin, root.v.zonePitchMax)
                             }
                             SliderRow {
                                 Layout.fillWidth: true
@@ -385,7 +324,7 @@ Rectangle {
                                 from: 0; to: 120; stepSize: 1
                                 value: root.v.zoneYawMax
                                 valueText: Math.round(root.v.zoneYawMax) + "°"
-                                onMoved: (x) => Cam.set("zoneYawMax", Math.round(x))
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, Math.round(x), root.v.zonePitchMin, root.v.zonePitchMax)
                             }
                             SliderRow {
                                 Layout.fillWidth: true
@@ -393,7 +332,7 @@ Rectangle {
                                 from: 0; to: 90; stepSize: 1
                                 value: -root.v.zonePitchMin
                                 valueText: Math.round(-root.v.zonePitchMin) + "° " + qsTr("up")
-                                onMoved: (x) => Cam.set("zonePitchMin", -Math.round(x))
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, -Math.round(x), root.v.zonePitchMax)
                             }
                             SliderRow {
                                 Layout.fillWidth: true
@@ -401,12 +340,12 @@ Rectangle {
                                 from: 0; to: 90; stepSize: 1
                                 value: root.v.zonePitchMax
                                 valueText: Math.round(root.v.zonePitchMax) + "° " + qsTr("down")
-                                onMoved: (x) => Cam.set("zonePitchMax", Math.round(x))
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, root.v.zonePitchMin, Math.round(x))
                             }
                         }
                         SettingRow {
-                            label: qsTr("Pick who to track automatically")
-                            description: qsTr("When off, you choose the person with a gesture.")
+                            label: qsTr("Pick who to follow")
+                            description: qsTr("Follows whoever is in the area. When off, you choose the person with a gesture.")
                             Toggle { checked: root.v.zoneAutoSelect; enabled: root.connected; onToggled: Cam.set("zoneAutoSelect", checked) }
                         }
                         SettingRow {
@@ -539,7 +478,7 @@ Rectangle {
                     Section {
                         sectionId: "voice"
                         title: qsTr("Microphone and voice")
-                        subtitle: qsTr("How the camera’s microphone sounds, and the commands you can say to it.")
+                        help: qsTr("How the camera’s microphone sounds, and the commands you can say to it.")
                         SettingRow {
                             label: qsTr("Automatic mic volume")
                             description: qsTr("Evens out loud and quiet speech")
@@ -547,6 +486,7 @@ Rectangle {
                         }
                         SettingRow {
                             label: qsTr("Keep the microphone on while asleep")
+                            showDescription: true
                             description: qsTr("Other apps can still hear you while the camera sleeps")
                             Toggle { checked: root.v.micDuringSleep; enabled: root.connected; onToggled: Cam.set("micDuringSleep", checked) }
                         }
@@ -639,10 +579,10 @@ Rectangle {
                     Section {
                         sectionId: "startup"
                         title: qsTr("Startup and sleep")
-                        subtitle: qsTr("What the camera does when it turns on, and when it goes to sleep.")
+                        help: qsTr("What the camera does when it turns on, and when it goes to sleep.")
                         SettingRow {
-                            label: qsTr("Start position and zoom")
-                            description: qsTr("Saved on the camera")
+                            label: qsTr("Camera starts at")
+                            description: qsTr("Where the camera points, and its zoom, when it turns on. Saved on the camera. A preset can be the start too: right-click it in the Studio.")
                             Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.startup("use-current") }
                             Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.startup("go") }
                             Btn { text: qsTr("Reset"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.startup("reset") }
@@ -679,7 +619,7 @@ Rectangle {
                         sectionId: "profiles"
                         navGroup: "app"
                         title: qsTr("Profiles")
-                        subtitle: qsTr("Save your whole setup, like “Meetings” or “Streaming”, and switch in one click.")
+                        help: qsTr("Save your whole setup, like “Meetings” or “Streaming”, and switch in one click.")
                         headerExtras: Btn { text: qsTr("Save current…"); iconName: "plus"; compact: true; onClicked: root.saveProfileRequested() }
 
                         Text {
@@ -750,6 +690,7 @@ Rectangle {
                         Label2 { text: qsTr("Behavior"); Layout.topMargin: 8 }
                         SettingRow {
                             label: qsTr("Keep running in the tray when closed")
+                            showDescription: true
                             description: Platform.trayAvailable ? "" : qsTr("No system tray was found")
                             Toggle { checked: root.v.closeToTray; enabled: Platform.trayAvailable; onToggled: Cam.set("closeToTray", checked) }
                         }
@@ -768,6 +709,7 @@ Rectangle {
                         Label2 { text: qsTr("Updates"); Layout.topMargin: 8 }
                         SettingRow {
                             label: qsTr("Tell me about new versions")
+                            showDescription: true
                             description: !Updater.configured ? qsTr("Not available in this build")
                                         : root.v.updateChannel === 2 ? qsTr("Includes beta versions, which may have bugs. Switching back offers the newest normal version.")
                                         : Updater.installType === "aur" ? qsTr("Installed from the AUR, so it updates with your AUR helper")
@@ -789,6 +731,7 @@ Rectangle {
                                  : Updater.state === "upToDate" ? qsTr("You're up to date (%1)").arg(Platform.version)
                                  : Updater.state === "error" ? qsTr("Couldn't check for updates")
                                  : qsTr("Current version: %1").arg(Platform.version)
+                            showDescription: true
                             description: {
                                 let d = []
                                 if (Updater.state === "error") d.push(Updater.checkError)
@@ -827,6 +770,7 @@ Rectangle {
                         SettingRow { // AUR installs update through the AUR helper
                             visible: Updater.installType === "aur"
                             label: qsTr("Update from the AUR")
+                            showDescription: true
                             description: qsTr("Run this in a terminal: %1").arg(Updater.aurCommand)
                             Btn {
                                 text: qsTr("Copy command")
@@ -866,11 +810,32 @@ Rectangle {
                         }
                         SettingRow {
                             label: qsTr("Log files")
+                            divider: false
                             Btn { text: qsTr("Open folder"); iconName: "folder"; variant: "ghost"; compact: true; onClicked: Platform.openLogFolder() }
                             Btn { text: qsTr("About Gimbot"); iconName: "info"; variant: "ghost"; compact: true; onClicked: root.openAbout() }
                         }
+                    }
+
+                    // ------------------------------------------------ reset and remove
+                    // Away from everyday settings, at the very end.
+                    Section {
+                        sectionId: "reset"
+                        navGroup: "app"
+                        title: qsTr("Reset and remove")
+                        SettingRow {
+                            label: qsTr("Reset tracking settings")
+                            description: qsTr("Upper body, standard style, wide view, auto zoom on. You can undo this.")
+                            Btn { text: qsTr("Reset tracking"); iconName: "refresh"; variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.resetTracking() }
+                        }
+                        SettingRow {
+                            label: qsTr("Reset the camera to factory settings")
+                            showDescription: true
+                            description: qsTr("Erases presets and every camera setting")
+                            Btn { text: qsTr("Reset camera…"); variant: "danger"; compact: true; enabled: root.connected; onClicked: root.confirmFactoryReset() }
+                        }
                         SettingRow {
                             label: qsTr("Uninstall Gimbot")
+                            showDescription: true
                             description: qsTr("Removes the app. You choose whether to keep your settings.")
                             divider: false
                             Btn { text: qsTr("Uninstall…"); variant: "danger"; compact: true; onClicked: root.openUninstall() }
@@ -920,6 +885,16 @@ Rectangle {
         property string navGroup: sectionId // which side-menu item it belongs to
         Layout.fillWidth: true
         padding: 22
+    }
+    component Fact: SettingRow {
+        id: fact
+        property string value: ""
+        Text {
+            text: fact.value
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize
+        }
     }
     component Label2: Text {
         color: Theme.textMuted

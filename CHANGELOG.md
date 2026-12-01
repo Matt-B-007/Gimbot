@@ -3,6 +3,52 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.19 (2026-11-30)
+A polish release: every screen tidied, with nothing taken away.
+- **One look for "selected"** everywhere a choice is picked: a soft purple
+  fill with a purple edge and purple text. Only on/off switches are solid.
+  Light mode is calmer for it.
+- **Less small print.** Explanations moved into an ⓘ beside the label (hover
+  or Tab to it), on the cards and all through Settings. Status lines and
+  warnings still show in full.
+- **No status bar.** The picture's label says what the camera is doing, and
+  notices appear under it only when something needs saying, each with its
+  one button: "Paused: you moved the camera · Resume", "Manual focus · Back
+  to auto", "Mirrored for every app · Undo" and so on.
+- **Paused is not off:** when you move the camera by hand, the Tracking
+  switch stays on and says "Paused", with Resume on the picture.
+- **Presets show one slot per preset the camera holds** (three), with "Save
+  this view here · Ctrl 3" in the empty one.
+- **Aim card:** Pan, Tilt and Speed line up beside the pad with steady
+  numbers, the zoom steps sit beside the zoom slider, and the pad's how-to is
+  a tooltip.
+- **Sleep and the sleep timer are separate buttons** ("Sleep" and "15 min").
+- **Quality menu:** real check marks, the notes in their own column.
+- **Corner brackets only on the picture,** where they mean "tracking".
+- **Tracking card:** under More, just Style (each choice explained) and auto
+  zoom, plus a link to the rest in Settings. The camera's firmware line left
+  the Studio for Settings.
+- **The camera asleep** no longer says so four times: the picture and the top
+  bar's Wake are enough.
+- **Settings** has the Studio's header and camera chip. The Camera card is
+  split into About this camera (with the status light level, moved from the
+  Studio), OBSBOT SDK, and Movement and zoom. Resetting tracking, resetting
+  the camera and uninstalling are in a "Reset and remove" card at the end.
+- **Zoom speed:** "Camera's default zoom speed" is a switch; the 1-10 slider
+  appears when it's off.
+- **Tracking area:** called that everywhere (no more "zone"). Settings has a
+  "Draw on the picture" button instead of its own small map, and its four
+  sliders can't make the area inside-out.
+- **Dialogs:** the main action filled on the right (red when it erases or
+  removes something), Cancel or Later beside it, extras on the left. Report a
+  problem wraps its details and shows one set of buttons at a time. About
+  says "Gimbot". The update window and the update banner no longer both show
+  progress.
+- **Connect screen:** the fix-it command is on its own line with a Copy
+  button, and works in bash and fish.
+- Fixed: Gimbot could crash on Qt 6.4 when the window became narrow. Two
+  grids built from lists, with wrapping text, are now plain rows.
+
 ## 0.1.0-beta.18 (2026-11-28)
 Clearer speeds, with numbers, and a tidier preview quality menu.
 - **Top speed** (on the Aim card and in Settings): how fast the aim pad, the

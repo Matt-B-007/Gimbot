@@ -11,9 +11,9 @@ AbstractButton {
     focusPolicy: Qt.StrongFocus
     background: Rectangle {
         radius: control.corner
-        color: control.selected ? Theme.accentSoft : control.down ? Theme.sunken : control.hovered ? Theme.hover : Theme.surface
+        color: control.selected ? Theme.selFill : control.down ? Theme.sunken : control.hovered ? Theme.hover : Theme.surface
         border.width: control.visualFocus ? 2 : 1
-        border.color: control.visualFocus || control.selected ? Theme.accent : Theme.border
+        border.color: control.visualFocus ? Theme.accent : control.selected ? Theme.selEdge : Theme.border
         Behavior on color { ColorAnimation { duration: Theme.fast } }
     }
 }

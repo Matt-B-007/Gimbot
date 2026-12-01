@@ -424,8 +424,15 @@ void Updater::run(const QString &action, const QStringList &args)
 
     if (m_simulated) {
         // A pretend run for testing the screens.
-        m_proc->start("bash", {"-c", "for p in 5 15 25 40 55 70 85 90 100; do echo \"::progress $p Step $p\"; "
-                                     "echo \"log line $p\"; sleep 0.25; done"});
+        // A pretend run for testing the screens, with the installer's own words.
+        m_proc->start("bash",
+                      {"-c", "say() { echo \"::progress $1 $2\"; echo \"log: $2\"; sleep 0.25; }; "
+                             "say 5 'Checking the tools Gimbot needs'; say 15 'Finding the OBSBOT SDK'; "
+                             "say 25 'Downloading Gimbot'; say 30 'Checking the download (checksum and signature)'; "
+                             "say 55 'Building Gimbot (this takes a minute or two)'; "
+                             "say 70 'Building Gimbot (this takes a minute or two)'; "
+                             "say 88 'Checking the new build (self-test)'; "
+                             "say 95 'Installing (you will be asked for your password)'; say 100 'Done'"});
         return;
     }
     m_proc->start(m_helper, args);

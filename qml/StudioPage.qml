@@ -29,6 +29,7 @@ FocusScope {
     readonly property bool wide: width >= 1080
     property int compactTab: 0 // which card shows in a narrow window
     property bool zoneEditing: false // drawing the tracking zone on the picture
+    property bool updateDialogOpen: false // set by Main
     // Nothing to draw on without a picture: asleep or unplugged ends it.
     readonly property bool canEditZone: Cam.connected && !Cam.values.asleep
     onCanEditZoneChanged: if (!canEditZone) zoneEditing = false
@@ -152,7 +153,9 @@ FocusScope {
         }
         Banner {
             Layout.fillWidth: true
-            visible: Updater.installState !== "idle" // "available" is the top bar's Update ready button
+            // "available" is the top bar's Update ready button; while the update
+            // window is open it shows the progress itself, so not both.
+            visible: Updater.installState !== "idle" && !root.updateDialogOpen
             readonly property string install: Updater.installState
             tint: install === "done" ? Theme.success : install === "failed" ? Theme.danger : Theme.accent
             iconName: "download"
@@ -233,6 +236,7 @@ FocusScope {
                             Layout.preferredHeight: width * 9 / 16
                             windowVisible: root.windowVisible && root.visible
                             zoneEditing: root.zoneEditing
+                            onOpenArea: root.zoneEditing = true
                         }
                         ZoneRangeBar {
                             Layout.fillWidth: true
@@ -244,14 +248,6 @@ FocusScope {
                             onSaveRequested: root.savePreset()
                             onRenameRequested: (id, name) => root.renamePreset(id, name)
                             onDeleteRequested: (id, name) => root.deletePreset(id, name)
-                        }
-                        StatusStrip {
-                            Layout.fillWidth: true
-                            previewError: previewView.error
-                            videoSize: previewView.videoSize
-                            videoFps: previewView.videoFps
-                            onRetryPreview: previewView.retry()
-                            onOpenArea: root.zoneEditing = true
                         }
                     }
                 }
@@ -293,32 +289,10 @@ FocusScope {
                             id: trackingCard
                             visible: !root.zoneEditing && (root.wide || root.compactTab === 0)
                             Layout.fillWidth: true
-                            onOpenArea: root.zoneEditing = true
-                            onOpenVoice: root.openSection("voice")
+                            onOpenTrackingSettings: root.openSection("tracking")
                         }
                         AimCard { Layout.fillWidth: true; visible: !root.zoneEditing && (root.wide || root.compactTab === 1) }
                         ImageCard { Layout.fillWidth: true; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
-                        StatusLightCard { Layout.fillWidth: true; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 6
-                            Layout.rightMargin: 6
-                            Text {
-                                text: Cam.connected ? qsTr("Firmware %1").arg(Cam.firmware) : ""
-                                color: Theme.textFaint
-                                font.family: Theme.font
-                                font.pixelSize: Theme.small
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: qsTr("Firmware updates: OBSBOT Center")
-                                color: Theme.textFaint
-                                font.family: Theme.font
-                                font.pixelSize: Theme.small
-                                HoverHandler { id: fwHover }
-                                Tip { visible: fwHover.hovered; text: qsTr("The OBSBOT SDK can't update the camera's firmware. Use OBSBOT Center on Windows or macOS.") }
-                            }
-                        }
                     }
                 }
             }

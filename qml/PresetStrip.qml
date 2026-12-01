@@ -14,7 +14,10 @@ ColumnLayout {
     signal deleteRequested(int id, string name)
     spacing: 12
     // Card size from the strip's width, so the layout never waits on itself.
-    readonly property real cardWidth: (width - 3 * 12) / 4
+    // One slot per preset the camera can hold (three on the Tiny 2), so the
+    // row is full and the limit shows at a glance.
+    readonly property int slots: Math.max(1, Math.min(4, Cam.maxPresets))
+    readonly property real cardWidth: (width - (slots - 1) * 12) / slots
     readonly property real cardHeight: (cardWidth - 16) * 9 / 16 + 60
 
     RowLayout {
@@ -26,20 +29,12 @@ ColumnLayout {
             font.pixelSize: Theme.large - 1
             font.weight: Font.DemiBold
         }
-        Text {
-            id: hint
-            // Short, now that Glide shares the row.
-            visible: root.width >= 840 // in a narrow window there's no room; cut short it would only confuse
-            text: Cam.presets.length >= Cam.maxPresets ? qsTr("Full: the camera holds %1").arg(Cam.maxPresets)
-                                                       : qsTr("Click to go · right-click for more")
-            color: Theme.textMuted
-            font.family: Theme.font
-            font.pixelSize: Theme.small
-            elide: Text.ElideRight
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
+        InfoTip {
+            explanation: Cam.presets.length >= Cam.maxPresets
+                         ? qsTr("The camera holds %1 presets. Right-click one to update or delete it.").arg(Cam.maxPresets)
+                         : qsTr("Click to go · drag to reorder · right-click for more. The camera holds %1.").arg(Cam.maxPresets)
         }
-        Item { Layout.fillWidth: true; visible: !hint.visible } // keeps the choices on the right
+        Item { Layout.fillWidth: true } // keeps the choices on the right
         Text {
             text: qsTr("Glide")
             color: Theme.textMuted
@@ -82,12 +77,12 @@ ColumnLayout {
     GridLayout {
         id: grid
         Layout.fillWidth: true
-        columns: 4
+        columns: root.slots
         // Which slot a point (in grid coordinates) falls in.
         function slotAt(x, y) {
-            const col = Math.max(0, Math.min(3, Math.floor(x / (root.cardWidth + columnSpacing))))
+            const col = Math.max(0, Math.min(root.slots - 1, Math.floor(x / (root.cardWidth + columnSpacing))))
             const row = Math.max(0, Math.floor(y / (root.cardHeight + rowSpacing)))
-            return Math.min(Cam.presets.length - 1, row * 4 + col)
+            return Math.min(Cam.presets.length - 1, row * root.slots + col)
         }
         property int dropSlot: -1
         columnSpacing: 12
@@ -187,7 +182,7 @@ ColumnLayout {
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
-                    Kbd { text: "Ctrl " + (card.modelData.index + 1); visible: card.modelData.index < 9 && root.cardWidth >= 190 } // the name comes first on a small card
+                    Kbd { text: "Ctrl " + (card.modelData.index + 1); visible: card.modelData.index < 9 && root.cardWidth >= 170 } // the name comes first on a small card
                     IconBtn {
                         iconName: "dots"
                         tip: qsTr("Preset options")
@@ -232,16 +227,18 @@ ColumnLayout {
                 spacing: 8
                 Icon { Layout.alignment: Qt.AlignHCenter; name: "plus"; color: Theme.textMuted; size: 20 }
                 Text {
-                    text: qsTr("Save this view")
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Save this view here")
                     color: Theme.textMuted
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1
                 }
+                Kbd { Layout.alignment: Qt.AlignHCenter; text: "Ctrl " + (Cam.presets.length + 1) }
             }
         }
 
         Repeater { // keep cards a steady size when there are few
-            model: Math.max(0, 4 - Cam.presets.length - (Cam.presets.length < Cam.maxPresets ? 1 : 0))
+            model: Math.max(0, root.slots - Cam.presets.length - (Cam.presets.length < Cam.maxPresets ? 1 : 0))
             Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
         }
     }

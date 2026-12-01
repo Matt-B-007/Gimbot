@@ -5,11 +5,13 @@ import Gimbot
 
 // A rounded surface with an optional title row, an optional "More" section
 // that expands in place, and an optional note that explains why controls are
-// unavailable (with a button that fixes it).
+// unavailable (with a button that fixes it). Corner brackets are kept for the
+// picture alone, where they mean "tracking".
 Rectangle {
     id: root
     property string title: ""
     property string subtitle: ""
+    property string help: "" // a longer explanation, as an ⓘ beside the title
     default property alias content: column.data
     property alias headerExtras: extras.data
     property alias more: moreColumn.data
@@ -26,23 +28,12 @@ Rectangle {
     property string noteAction: ""
     signal noteActivated()
 
-    // Corner brackets mark the active card (e.g. Tracking while it's on) and
-    // the card holding keyboard focus.
-    property bool active: false
-    readonly property bool focusInside: {
-        const f = root.Window.activeFocusItem
-        // Only controls have visualFocus, so qmllint can't check it on any item.
-        if (!f || f.visualFocus !== true) return false // qmllint disable missing-property
-        for (let i = f; i; i = i.parent) if (i === root) return true
-        return false
-    }
 
     color: Theme.surface
     radius: Theme.radiusLg
     border.width: 1
     border.color: Theme.cardEdge // the accent at 18%, like the logo's edge
 
-    Brackets { anchors.fill: parent; z: 2; opacity: root.active || root.focusInside ? 1 : 0 }
     implicitHeight: outer.implicitHeight + padding * 2
     implicitWidth: 320
     Accessible.role: Accessible.Grouping
@@ -62,13 +53,17 @@ Rectangle {
             ColumnLayout {
                 spacing: 3
                 Layout.fillWidth: true
-                Text {
-                    text: root.title
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.large
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
+                Row {
+                    spacing: 6
+                    Text {
+                        text: root.title
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.large
+                        font.weight: Font.DemiBold
+                        Accessible.role: Accessible.Heading
+                    }
+                    InfoTip { visible: root.help.length > 0; explanation: root.help; anchors.verticalCenter: parent.verticalCenter }
                 }
                 Text {
                     visible: root.subtitle.length > 0

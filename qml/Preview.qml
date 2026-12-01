@@ -16,6 +16,7 @@ Rectangle {
     property bool windowVisible: true
     readonly property bool videoRunning: qcam.active && error.length === 0 && device !== null
     property string error: ""
+    signal openArea() // from the "Tracking area on" notice
     property real aimX: -1
     property real aimY: -1
     property bool clickedOnce: false // the hover hint stops once you've used the preview
@@ -35,17 +36,16 @@ Rectangle {
                                         : Cam.simulated ? Platform.simulatedPreviewChoices() : []
     // The menu: Auto, then a heading before each shape's group, then a note.
     readonly property var menuRows: {
-        const rows = [{ kind: "choice", key: "", label: root.autoQuality && root.currentLabel.length > 0
-                                                        ? qsTr("Auto (now %1)").arg(root.currentLabel)
-                                                        : qsTr("Auto (sharpest for this window)"), note: "" }]
-        const headings = [qsTr("Widescreen (16:9)"), qsTr("4:3 · a taller picture, with black bars at the sides"), qsTr("Other sizes")]
+        const rows = [{ kind: "choice", key: "", label: qsTr("Auto"),
+                     note: root.autoQuality && root.currentLabel.length > 0 ? qsTr("now %1").arg(root.currentLabel) : qsTr("sharpest for this window") }]
+        const headings = [qsTr("Widescreen 16:9"), qsTr("4:3 · black bars at the sides"), qsTr("Other sizes")]
         let shape = -1
         for (const c of formatChoices) {
             if (c.shape !== shape) { shape = c.shape; rows.push({ kind: "heading", key: "h" + shape, label: headings[shape] || "", note: "" }) }
             rows.push({ kind: "choice", key: c.key, label: c.label, note: c.note })
         }
         rows.push({ kind: "footnote", key: "f", label: formatChoices.length === 0 ? qsTr("More choices appear when the camera's video is available")
-                                                                                 : qsTr("This preview only; Zoom, OBS and other apps choose their own"), note: "" })
+                                                                                 : qsTr("This preview only. Other apps choose their own."), note: "" })
         return rows
     }
     readonly property string currentLabel: videoRunning && videoSize.width > 0
@@ -368,6 +368,9 @@ Rectangle {
         anchors.margins: 14
         spacing: 8
         visible: !Cam.values.asleep
+        ColumnLayout { // the label, and any notices under it
+            Layout.alignment: Qt.AlignTop
+            spacing: 6
         Chip {
             showDot: true
             dotColor: Cam.values.mode !== 0 ? Theme.ledBlue : Cam.trackingPaused ? Theme.warning : "#6b7a8f"
@@ -377,9 +380,15 @@ Rectangle {
                   ? qsTr("Tracking: %1").arg(["", qsTr("Group"), qsTr("Person"), qsTr("Hand"), qsTr("Whiteboard"), qsTr("Desk")][Cam.values.mode] || "")
                   : Cam.trackingPaused ? qsTr("Tracking paused") : qsTr("Tracking off")) + "  ·  " + view
         }
+        PictureNotices {
+            visible: !root.zoneEditing && root.error.length === 0 && Cam.values.previewEnabled
+            onOpenArea: root.openArea()
+        }
+        }
         Item { Layout.fillWidth: true }
         Rectangle { // preview bar
             id: bar
+            Layout.alignment: Qt.AlignTop
             readonly property bool hovered: barHover.hovered
             HoverHandler { id: barHover }
             implicitHeight: 34
@@ -448,8 +457,11 @@ Rectangle {
                 required property var modelData
                 readonly property bool isChoice: modelData.kind === "choice"
                 kind: modelData.kind
-                text: (isChoice ? (root.choice === modelData.key ? "✓  " : "     ") : "") + modelData.label
+                text: modelData.label
                 note: modelData.note
+                showCheck: true
+                selected: isChoice && root.choice === modelData.key
+                labelWidth: 150
                 enabled: isChoice
                 onTriggered: if (isChoice) Cam.set("previewChoice", modelData.key)
             }

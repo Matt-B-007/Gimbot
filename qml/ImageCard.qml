@@ -17,9 +17,6 @@ Card {
     readonly property var wbNames: [qsTr("Auto"), qsTr("Daylight"), qsTr("Cloudy"), qsTr("Indoor"), qsTr("Fluorescent"), qsTr("Manual")]
     readonly property var wbTips: [qsTr("The camera picks the color for you"), qsTr("Sunlight"), qsTr("Overcast daylight"),
                                    qsTr("Warm indoor bulbs (tungsten)"), qsTr("Office tube lights"), qsTr("Set the temperature yourself")]
-    note: v.asleep ? qsTr("The camera is asleep. Wake it to adjust the picture.") : ""
-    noteAction: v.asleep ? qsTr("Wake") : ""
-    onNoteActivated: Cam.set("asleep", false)
 
     headerExtras: Btn {
         text: qsTr("Reset")
@@ -59,9 +56,9 @@ Card {
                 Tip { visible: tile.hovered; text: tile.modelData.tip }
                 background: Rectangle {
                     radius: Theme.radius
-                    color: tile.on ? Theme.accentSoft : tile.hovered ? Qt.lighter(Theme.surface2, Theme.dark ? 1.12 : 0.98) : Theme.surface2
+                    color: tile.on ? Theme.selFill : tile.hovered ? Qt.lighter(Theme.surface2, Theme.dark ? 1.12 : 0.98) : Theme.surface2
                     border.width: tile.visualFocus ? 2 : 1
-                    border.color: tile.on || tile.visualFocus ? Theme.accent : Theme.border
+                    border.color: tile.visualFocus ? Theme.accent : tile.on ? Theme.selEdge : Theme.border
                     Behavior on color { ColorAnimation { duration: Theme.fast } }
                 }
                 contentItem: ColumnLayout {
@@ -77,7 +74,7 @@ Card {
                     Text {
                         leftPadding: 12
                         text: tile.on ? qsTr("On") : qsTr("Off")
-                        color: tile.on ? Theme.accentText : Theme.textMuted
+                        color: tile.on ? Theme.selText : Theme.textMuted
                         font.family: Theme.font
                         font.pixelSize: Theme.small
                     }
@@ -186,12 +183,11 @@ Card {
             RowLayout {
                 Layout.fillWidth: true
                 visible: !root.v.exposureAuto
-                Text {
-                    text: qsTr("Shutter speed")
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSize
+                Row {
+                    spacing: 5
                     Layout.fillWidth: true
+                    Text { text: qsTr("Shutter speed"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontSize }
+                    InfoTip { anchors.verticalCenter: parent.verticalCenter; explanation: qsTr("Faster is darker but sharper. Under room lights, 1/60 or 1/50 avoids flicker.") }
                 }
                 Select {
                     implicitWidth: 130
@@ -201,15 +197,6 @@ Card {
                     Accessible.name: qsTr("Shutter speed")
                     onActivated: (i) => Cam.set("shutter", i + 9)
                 }
-            }
-            Text {
-                visible: !root.v.exposureAuto
-                text: qsTr("Faster is darker but sharper. Under room lights, 1/60 or 1/50 avoids flicker.")
-                color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.small
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
             }
         },
         SliderRow {
@@ -239,15 +226,11 @@ Card {
         },
         RowLayout {
             Layout.fillWidth: true
-            ColumnLayout {
-                spacing: 1
+            Row {
+                spacing: 5
                 Layout.fillWidth: true
                 Text { text: qsTr("Anti-flicker"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontSize }
-                Text {
-                    text: qsTr("Fixes stripes or flicker under room lights. North America: 60 Hz, most other places: 50 Hz.")
-                    color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small
-                    wrapMode: Text.WordWrap; Layout.fillWidth: true
-                }
+                InfoTip { anchors.verticalCenter: parent.verticalCenter; explanation: qsTr("Fixes stripes or flicker under room lights. North America: 60 Hz, most other places: 50 Hz.") }
             }
             Select {
                 implicitWidth: 110
@@ -289,15 +272,15 @@ Card {
         Tip { visible: chip.hovered && chip.tip.length > 0; text: chip.tip }
         background: Rectangle {
             radius: height / 2
-            color: chip.selected ? Theme.accent : chip.hovered ? Theme.hover : Theme.surface2
+            color: chip.selected ? Theme.selFill : chip.hovered ? Theme.hover : Theme.surface2
             border.width: chip.visualFocus ? 2 : chip.selected ? 0 : 1
-            border.color: chip.visualFocus ? Theme.accentText : Theme.border
+            border.color: chip.visualFocus ? Theme.accentText : chip.selected ? Theme.selEdge : Theme.border
             Behavior on color { ColorAnimation { duration: Theme.fast } }
         }
         contentItem: Text {
             id: chipText
             text: chip.text
-            color: chip.selected ? Theme.accentInk : Theme.text
+            color: chip.selected ? Theme.selText : Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.small + 1
             font.weight: chip.selected ? Font.DemiBold : Font.Medium

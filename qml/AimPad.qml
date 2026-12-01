@@ -100,6 +100,12 @@ Control {
         onCanceled: root.release()
     }
 
+    // The how-to, on hover instead of on screen.
+    HoverHandler { id: padHover }
+    Tip {
+        visible: padHover.hovered && !root.dragging && root.usable
+        text: qsTr("Drag the circle: the further, the faster, up to %1°/s. Let go to stop.").arg(Cam.values.gimbalSpeed)
+    }
     Keys.onPressed: (e) => {
         if (root.usable && e.key === Qt.Key_Home) { Cam.recenter(); e.accepted = true }
     }

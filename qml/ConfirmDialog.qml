@@ -26,7 +26,7 @@ Sheet {
         Btn { text: qsTr("Cancel"); variant: "ghost"; onClicked: root.close() },
         Btn {
             text: root.confirmText
-            variant: "danger"
+            variant: "destructive"
             onClicked: { if (root.onConfirm) root.onConfirm(); root.close() }
         }
     ]

@@ -62,7 +62,7 @@ Card {
         radius: 8
         color: Theme.surface2
         Accessible.role: Accessible.Slider
-        Accessible.name: qsTr("Zone, left to right")
+        Accessible.name: qsTr("Tracking area, left to right")
         Rectangle { x: parent.width / 2; y: 5; width: 1; height: parent.height - 10; color: Theme.borderStrong }
         Rectangle { // the zone
             x: root.zl * track.width
@@ -99,7 +99,7 @@ Card {
                 border.color: Theme.accent
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
-                Accessible.name: end.modelData === "l" ? qsTr("Zone's left edge") : qsTr("Zone's right edge")
+                Accessible.name: end.modelData === "l" ? qsTr("Tracking area's left edge") : qsTr("Tracking area's right edge")
                 Accessible.description: qsTr("Drag to move, or use the left and right arrow keys")
                 Keys.onPressed: (e) => {
                     if (e.key !== Qt.Key_Left && e.key !== Qt.Key_Right) return
@@ -130,7 +130,7 @@ Card {
         Row {
             spacing: 6
             Rectangle { width: 16; height: 11; radius: 3; color: Theme.accentSoft; border.width: 2; border.color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: qsTr("The zone"); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small }
+            Text { text: qsTr("Tracking area"); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small }
         }
         Row {
             spacing: 6

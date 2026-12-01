@@ -62,15 +62,16 @@ Sheet {
 
     ScrollView {
         Layout.fillWidth: true
-        // Long log lines scroll sideways instead of widening the dialog.
+        // Long lines wrap inside the box instead of running off its edge.
         implicitWidth: 200
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         Layout.preferredHeight: 190
         clip: true
         background: Rectangle { radius: Theme.radiusSm + 2; color: Theme.sunken; border.color: Theme.border }
         TextArea {
             id: details
             readOnly: true
-            wrapMode: TextArea.NoWrap
+            wrapMode: TextArea.WrapAnywhere
             color: Theme.textMuted
             font.family: "monospace"
             font.pixelSize: 11
@@ -126,11 +127,11 @@ Sheet {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Btn { text: qsTr("Cancel"); variant: "ghost"; compact: true; onClicked: githubWarning.visible = false }
+                Btn { text: qsTr("Cancel"); variant: "ghost"; onClicked: githubWarning.visible = false }
                 Btn {
                     text: qsTr("Save the report and open GitHub")
                     iconName: "external"
-                    compact: true
+                    variant: "primary"
                     onClicked: {
                         if (Platform.openIssue(summary.text, what.text, serialBox.checked)) {
                             root.done(qsTr("Report saved. Attach %1 to the issue.").arg(Platform.lastReport.split("/").pop()))
@@ -143,10 +144,12 @@ Sheet {
         }
     }
 
+    // While the GitHub warning shows, its own two buttons are the only
+    // choices: the usual row hides.
     buttons: [
-        Btn { text: qsTr("Open log folder"); iconName: "folder"; variant: "ghost"; onClicked: Platform.openLogFolder() },
+        Btn { visible: !githubWarning.visible; text: qsTr("Open log folder"); iconName: "folder"; variant: "ghost"; onClicked: Platform.openLogFolder() },
         Btn {
-            visible: Platform.issuesConfigured
+            visible: Platform.issuesConfigured && !githubWarning.visible
             text: qsTr("Open on GitHub…")
             iconName: "external"
             variant: "ghost"
@@ -154,6 +157,7 @@ Sheet {
         },
         Item { Layout.fillWidth: true },
         Btn {
+            visible: !githubWarning.visible
             text: qsTr("Copy report")
             iconName: "copy"
             onClicked: {
@@ -162,6 +166,7 @@ Sheet {
             }
         },
         Btn {
+            visible: !githubWarning.visible
             text: qsTr("Save to file")
             iconName: "download"
             variant: "primary"

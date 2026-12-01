@@ -164,6 +164,7 @@ ApplicationWindow {
 
     StudioPage {
         id: studio
+        updateDialogOpen: updateDialog.visible
         anchors.fill: pageArea
         visible: opacity > 0
         opacity: window.page === "studio" && !window.showConnect ? 1 : 0
@@ -206,6 +207,7 @@ ApplicationWindow {
         onOpenTour: window.startTour()
         onOpenDirectionCheck: directionCheck.open()
         onOpenUninstall: uninstallDialog.open()
+        onDrawArea: { window.page = "studio"; studio.zoneEditing = true }
         onToast: (message) => window.toast(message, "info")
         onConfirmGoBack: {
             confirm.title = qsTr("Go back to Gimbot %1?").arg(Updater.previousVersion)

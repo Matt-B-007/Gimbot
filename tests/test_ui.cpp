@@ -76,6 +76,13 @@ private slots:
                                                       .arg(r, 0, 'f', 2)));
                 }
             }
+            // The selected look: its text on its fill, and on the card behind.
+            for (const char *bg : {"selFill", "surface", "surface2"}) {
+                const double r =
+                    contrast(theme->property("selText").value<QColor>(), theme->property(bg).value<QColor>());
+                QVERIFY2(r >= 4.5,
+                         qPrintable(QStringLiteral("%1 theme: selText on %2 is %3:1").arg(name, bg).arg(r, 0, 'f', 2)));
+            }
             // Text on filled accent buttons: 7.2:1 for dark ink, 5.1:1 for white.
             const double ink =
                 contrast(theme->property("accentInk").value<QColor>(), theme->property("accent").value<QColor>());

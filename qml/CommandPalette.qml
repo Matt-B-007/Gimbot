@@ -79,7 +79,7 @@ Popup {
                 required property var modelData
                 width: list.width
                 implicitHeight: 40
-                background: Rectangle { radius: Theme.radiusSm; color: row.ListView.isCurrentItem ? Theme.accentSoft : row.hovered ? Theme.hover : "transparent" }
+                background: Rectangle { radius: Theme.radiusSm; color: row.ListView.isCurrentItem ? Theme.selFill : row.hovered ? Theme.hover : "transparent" }
                 onClicked: root.runAt(index)
                 onHoveredChanged: if (hovered) list.currentIndex = index
                 RowLayout {

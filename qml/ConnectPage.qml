@@ -104,7 +104,39 @@ Rectangle {
                     font.family: Theme.font
                     font.pixelSize: Theme.small + 1
                     lineHeight: 1.25
-                    text: qsTr("Try another USB port or cable. If the camera works in other apps but not here, Gimbot's permission rule may be missing: reinstall the package, or run “sudo udevadm control --reload && sudo udevadm trigger” and replug the camera.")
+                    text: qsTr("Try another USB port or cable. If the camera works in other apps but not here, Gimbot's permission rule may be missing: reinstall the package, or run this in a terminal and replug the camera:")
+                }
+                // The command on its own line, ready to copy. (";" works in
+                // bash and fish alike.)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: cmdRow.implicitHeight + 12
+                    radius: Theme.radiusSm + 2
+                    color: Theme.sunken
+                    border.color: Theme.border
+                    RowLayout {
+                        id: cmdRow
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 6
+                        spacing: 8
+                        Text {
+                            id: cmdText
+                            text: "sudo udevadm control --reload; sudo udevadm trigger"
+                            color: Theme.text
+                            font.family: "monospace"
+                            font.pixelSize: Theme.small
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Btn {
+                            text: qsTr("Copy")
+                            iconName: "copy"
+                            variant: "ghost"
+                            compact: true
+                            onClicked: { Platform.copyToClipboard(cmdText.text); text = qsTr("Copied") }
+                        }
+                    }
                 }
                 Btn {
                     Layout.topMargin: 4

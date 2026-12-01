@@ -32,6 +32,16 @@ QtObject {
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.16 : 0.12)
     // Accent-colored text and links. The brand colors already pass 4.5:1.
     readonly property color accentText: useSystemAccent ? (dark ? Qt.lighter(accent, 1.25) : Qt.darker(accent, 1.15)) : brand
+    // The one "selected" look, everywhere a choice is picked (segmented
+    // choices, zoom steps, the side rail, the chosen preset): a soft accent
+    // fill, an accent edge and accent text. Only on/off switches are solid.
+    readonly property color selFill: Qt.tint(surface, Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.18 : 0.10))
+    readonly property color selEdge: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.55 : 0.45)
+    readonly property color selText: useSystemAccent ? accentText : dark ? "#e9d5ff" : "#6b21a8"
+    // The same on the video, which is always dark.
+    readonly property color selFillVideo: Qt.rgba(0.75, 0.52, 0.99, 0.24)
+    readonly property color selEdgeVideo: Qt.rgba(0.75, 0.52, 0.99, 0.6)
+    readonly property color selTextVideo: "#f3e8ff"
     // Family details: the card edge, corner brackets and the one glow.
     readonly property color cardEdge: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     readonly property color glow: Qt.rgba(accent.r, accent.g, accent.b, 0.35)

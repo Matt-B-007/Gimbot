@@ -4,7 +4,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// A row of mutually exclusive options with a sliding highlight.
+// A row of mutually exclusive options with a sliding highlight, in the app's
+// one selected look (Theme.selFill / selEdge / selText).
 Rectangle {
     id: root
     property var options: []      // strings
@@ -36,7 +37,9 @@ Rectangle {
         width: target ? target.width : 0
         height: root.itemHeight
         radius: root.pill ? height / 2 : Theme.radius - 3
-        color: Theme.accent
+        color: root.onVideo ? Theme.selFillVideo : Theme.selFill
+        border.width: 1
+        border.color: root.onVideo ? Theme.selEdgeVideo : Theme.selEdge
         Behavior on x { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } }
     }
@@ -81,7 +84,7 @@ Rectangle {
                     font.family: Theme.font
                     font.pixelSize: root.pill ? Theme.fontSize - 1 : Theme.small + 1
                     font.weight: btn.selected ? Font.DemiBold : Font.Medium
-                    color: btn.selected ? Theme.accentInk : root.onVideo ? "#e8edf4" : Theme.text
+                    color: btn.selected ? (root.onVideo ? Theme.selTextVideo : Theme.selText) : root.onVideo ? "#c9d2de" : Theme.textMuted
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight

@@ -64,7 +64,7 @@ Sheet {
     buttons: [
         Item { Layout.fillWidth: true },
         Btn { text: qsTr("Cancel"); variant: "ghost"; visible: !root.busy && !root.finished; onClicked: root.close() },
-        Btn { text: qsTr("Uninstall"); variant: "danger"; visible: !root.busy && !root.finished; enabled: Updater.canInstall
+        Btn { text: qsTr("Uninstall"); variant: "destructive"; visible: !root.busy && !root.finished; enabled: Updater.canInstall
               onClicked: Updater.uninstall(purge.checked) },
         Btn { text: qsTr("Close Gimbot"); variant: "primary"; visible: root.finished; onClicked: Qt.quit() }
     ]

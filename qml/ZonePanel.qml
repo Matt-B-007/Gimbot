@@ -7,8 +7,7 @@ import Gimbot
 // Zone tracking settings, beside the picture while the zone is drawn on it.
 Card {
     id: root
-    title: qsTr("Zone tracking")
-    active: true
+    title: qsTr("Tracking area")
     signal done()
     signal moreSettings()
 
@@ -25,7 +24,7 @@ Card {
 
     headerExtras: Toggle {
         checked: Cam.values.zoneEnabled
-        Accessible.name: qsTr("Zone tracking")
+        Accessible.name: qsTr("Tracking area")
         enabled: Cam.connected
         onToggled: Cam.set("zoneEnabled", checked)
     }
@@ -96,7 +95,7 @@ Card {
     Btn {
         variant: "ghost"
         compact: true
-        text: qsTr("More zone settings")
+        text: qsTr("More tracking area settings")
         onClicked: root.moreSettings()
     }
     RowLayout {

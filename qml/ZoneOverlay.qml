@@ -97,8 +97,8 @@ Item {
     // The four corner handles. Each stays inside the picture even when its
     // corner of the zone doesn't.
     Repeater {
-        model: [{ h: "l", v: "t", name: qsTr("Top left corner of the zone") }, { h: "r", v: "t", name: qsTr("Top right corner of the zone") },
-                { h: "l", v: "b", name: qsTr("Bottom left corner of the zone") }, { h: "r", v: "b", name: qsTr("Bottom right corner of the zone") }]
+        model: [{ h: "l", v: "t", name: qsTr("Top left corner of the tracking area") }, { h: "r", v: "t", name: qsTr("Top right corner of the tracking area") },
+                { h: "l", v: "b", name: qsTr("Bottom left corner of the tracking area") }, { h: "r", v: "b", name: qsTr("Bottom right corner of the tracking area") }]
         delegate: Rectangle {
             id: handle
             required property var modelData

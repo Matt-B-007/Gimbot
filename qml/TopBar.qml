@@ -30,30 +30,7 @@ RowLayout {
         Accessible.role: Accessible.Heading
     }
 
-    Rectangle { // camera chip
-        Layout.leftMargin: 6
-        implicitHeight: 34
-        implicitWidth: chip.implicitWidth + 24
-        radius: 17
-        color: Theme.surface
-        border.color: Theme.border
-        RowLayout {
-            id: chip
-            anchors.centerIn: parent
-            spacing: 8
-            Rectangle {
-                implicitWidth: 8; implicitHeight: 8; radius: 4
-                color: !Cam.connected ? Theme.textFaint : Cam.values.asleep ? Theme.warning : Theme.success
-            }
-            Text {
-                text: Cam.connected ? Cam.model : qsTr("No camera")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.small + 1
-                font.weight: Font.Medium
-            }
-        }
-    }
+    CameraChip { Layout.leftMargin: 6 }
 
     AbstractButtonLike { // profile switcher
         id: profileBtn
@@ -138,28 +115,32 @@ RowLayout {
         shortcut: "Ctrl L"
         onClicked: Cam.set("asleep", !Cam.values.asleep)
     }
-    IconBtn { // sleep timer
+    Btn { // the sleep timer: its own button, apart from Sleep
         id: sleepMenuBtn
-        iconName: "chevron-down"
-        tip: sleepMenu.visible ? "" // the menu says it itself
-           : Cam.values.sleepTimer > 0 ? qsTr("Sleeps after %1 minutes without use").arg(Math.round(Cam.values.sleepTimer / 60))
-                                       : qsTr("Sleep timer: off")
-        implicitWidth: 28
+        readonly property int minutes: Math.round(Cam.values.sleepTimer / 60)
+        text: root.compactBar ? "" : minutes <= 0 ? qsTr("Off") : minutes >= 60 ? qsTr("%1 h").arg(minutes / 60) : qsTr("%1 min").arg(minutes)
+        iconName: "clock"
+        variant: "ghost"
+        compact: true
         implicitHeight: 36
-        Layout.leftMargin: -8
+        tip: sleepMenu.visible ? "" // the menu says it itself
+           : minutes > 0 ? qsTr("Sleep timer: sleeps after %1 minutes without use").arg(minutes) : qsTr("Sleep timer: off")
+        Accessible.name: tip
         enabled: Cam.connected
         onClicked: sleepMenu.popup(sleepMenuBtn, 0, sleepMenuBtn.height + 6)
     }
     StyledMenu {
         id: sleepMenu
-        MenuEntry { text: qsTr("Sleep after the camera isn't used for…"); enabled: false }
+        MenuEntry { text: qsTr("Sleep when unused for"); kind: "heading"; showCheck: true; enabled: false }
         Instantiator {
             readonly property var seconds: [0, 300, 600, 1800, 3600]
             model: [qsTr("Never"), qsTr("5 minutes"), qsTr("10 minutes"), qsTr("30 minutes"), qsTr("1 hour")]
             delegate: MenuEntry {
                 required property int index
                 required property string modelData
-                text: (Cam.values.sleepTimer === [0, 300, 600, 1800, 3600][index] ? "✓  " : "     ") + modelData
+                text: modelData
+                showCheck: true
+                selected: Cam.values.sleepTimer === [0, 300, 600, 1800, 3600][index]
                 onTriggered: Cam.set("sleepTimer", [0, 300, 600, 1800, 3600][index])
             }
             onObjectAdded: (index, object) => sleepMenu.insertItem(index + 1, object)
