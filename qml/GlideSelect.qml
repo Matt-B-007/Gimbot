@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 import QtQuick
-import QtQuick.Controls
 import Gimbot
 
-// Glide: how fast the camera travels on the moves it makes for you (presets,
+// Preset speed: how fast the camera travels on the moves it makes for you (presets,
 // double-click aiming, Recenter). Each choice shows its speed.
 Select {
     id: root
@@ -16,7 +15,7 @@ Select {
     readonly property int wanted: Math.max(0, Math.min(3, Cam.values.smoothness))
     Binding { target: root; property: "currentIndex"; value: root.wanted }
     onCurrentIndexChanged: if (currentIndex !== wanted) currentIndex = wanted
-    accessibleName: qsTr("Glide: how fast presets, double-click and Recenter move the camera")
+    accessibleName: qsTr("Preset speed: how fast presets, double-click and Recenter move the camera")
     onActivated: (i) => Cam.set("smoothness", i)
     Tip {
         visible: root.hovered && !root.popup.visible

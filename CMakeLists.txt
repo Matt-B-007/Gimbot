@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(gimbot VERSION 0.1.0 LANGUAGES CXX)
 # The full version, including any pre-release part. project() only accepts
 # numbers, so this is what the app, the installer and the package use.
-set(GIMBOT_VERSION "0.1.0-beta.19")
+set(GIMBOT_VERSION "0.1.0-beta.20")
 if(NOT GIMBOT_VERSION MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
     message(FATAL_ERROR "GIMBOT_VERSION (${GIMBOT_VERSION}) must start with the project version (${PROJECT_VERSION})")
 endif()
@@ -197,7 +197,7 @@ if(BUILD_GUI)
         src/app/crashlog.cpp src/app/crashlog.hpp
         src/app/selftest.cpp src/app/selftest.hpp)
 
-    set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    set_source_files_properties(qml/Theme.qml qml/Highlight.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     # Place every QML file and asset at the module's root (not under qml/),
     # so files in the module see Theme as the shared singleton.
     file(GLOB _gimbot_qml_assets RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -220,7 +220,7 @@ if(BUILD_GUI)
             qml/NavRail.qml qml/SleepPicturePicker.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
             qml/SliderRow.qml qml/Select.qml qml/Card.qml qml/SettingRow.qml qml/Field.qml
             qml/Kbd.qml qml/StyledMenu.qml qml/AbstractButtonLike.qml
-            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Tour.qml
+            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Highlight.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/Tour.qml
             qml/DirectionCheck.qml qml/UninstallDialog.qml qml/ShortcutsDialog.qml
         RESOURCES
             qml/icons/gimbot.svg

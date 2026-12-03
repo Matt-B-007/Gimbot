@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import Gimbot
 
 // The circle aim pad (drag to move, let go to stop), the live angles and
-// speed, recenter, zoom and the top speed for steering.
+// speed, recenter, zoom and the steering speed.
 Card {
     id: root
     title: qsTr("Aim")
@@ -60,7 +60,9 @@ Card {
         Layout.fillWidth: true
         RowLayout {
             Layout.fillWidth: true
-            Text { text: qsTr("Zoom"); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small + 1; Layout.fillWidth: true }
+            Text { text: qsTr("Zoom"); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small + 1 }
+            EveryAppMark {}
+            Item { Layout.fillWidth: true }
             Text {
                 text: (Math.round((1 + (zoomSteps.maxZoom - 1) * Cam.values.zoom / 100) * 10) / 10).toFixed(1) + "×"
                 color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.small + 1; font.weight: Font.DemiBold
@@ -104,11 +106,12 @@ Card {
     // How fast the pad, the arrow keys and dragging the picture go at full reach.
     SliderRow {
         Layout.fillWidth: true
-        label: qsTr("Top speed")
+        label: qsTr("Steering speed")
+        flashKey: "gimbalSpeed"
         from: 10; to: 120; stepSize: 5
         value: Cam.values.gimbalSpeed
         valueText: qsTr("%1°/s · edge to edge in %2 s").arg(Cam.values.gimbalSpeed).arg(root.edgeSeconds(Cam.values.gimbalSpeed))
-        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Glide, beside Presets.")
+        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Preset speed, beside Presets. Also in Settings › Camera.")
         onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
     }
 

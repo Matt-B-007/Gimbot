@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Gimbot
 
-// Tracking on/off, framing, field of view, and (under More) style and auto
+// Tracking on/off, framing, field of view, and (under More) follow style and auto
 // zoom, with a link to the rest in Settings › Tracking.
 Card {
     id: root
@@ -18,6 +18,11 @@ Card {
     readonly property int shownMode: on ? v.mode : v.lastTrackingMode
     readonly property var modeNames: ["", qsTr("Group"), qsTr("Person"), qsTr("Hand"), qsTr("Whiteboard"), qsTr("Desk")]
     readonly property bool usable: Cam.connected && !v.asleep
+    // Shared with Settings › Tracking.
+    readonly property var styleNames: [qsTr("Balanced"), qsTr("Room above head"), qsTr("Quick")]
+    readonly property var styleTips: [qsTr("Keeps you near the middle, with even space around you"),
+                                      qsTr("Leaves more space above your head, for standing or tall shots"),
+                                      qsTr("Reacts faster, for when you move around a lot")]
 
     // Paused (you moved the camera by hand) is not off: the switch stays on,
     // and Resume is on the picture.
@@ -39,10 +44,7 @@ Card {
     ColumnLayout {
         spacing: 8
         Layout.fillWidth: true
-        Caption {
-            text: qsTr("Framing")
-            tip: root.shownMode === 2 ? "" : qsTr("Framing is for Person tracking. Choose Person on the picture to use it.")
-        }
+        Caption { text: qsTr("Framing") }
         Segmented {
             Layout.fillWidth: true
             stretch: true
@@ -53,12 +55,22 @@ Card {
             enabled: root.usable && root.shownMode === 2
             opacity: enabled ? 1 : 0.5
             onActivated: (i) => Cam.set("framing", i)
+            Flash { key: "framing" }
+        }
+        Text { // said on screen, not hidden in a tip: it's why the buttons are grey
+            visible: root.shownMode !== 2
+            Layout.fillWidth: true
+            text: qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: Theme.small
+            wrapMode: Text.WordWrap
         }
     }
     ColumnLayout {
         spacing: 8
         Layout.fillWidth: true
-        Caption { text: qsTr("Field of view"); tip: qsTr("Changes what every app sees, not just this preview.") }
+        Caption { text: qsTr("Field of view"); everyApp: true; tip: qsTr("Also in Settings › Image.") }
         Segmented {
             Layout.fillWidth: true
             stretch: true
@@ -68,6 +80,7 @@ Card {
             currentIndex: root.v.fov
             enabled: root.usable
             onActivated: (i) => Cam.set("fov", i)
+            Flash { key: "fov" }
         }
     }
 
@@ -75,18 +88,17 @@ Card {
         ColumnLayout {
             spacing: 8
             Layout.fillWidth: true
-            Caption { text: qsTr("Style") }
+            Caption { text: qsTr("Follow style"); tip: qsTr("How the camera keeps you in the picture. Also in Settings › Tracking.") }
             Segmented {
                 Layout.fillWidth: true
                 stretch: true
-                options: [qsTr("Standard"), qsTr("Headroom"), qsTr("Motion")]
-                tips: [qsTr("Standard: keeps you near the middle, with balanced space around you"),
-                       qsTr("Headroom: leaves more space above your head, for standing or tall shots"),
-                       qsTr("Motion: reacts faster, for when you move around a lot")]
-                accessibleName: qsTr("Tracking style")
+                options: root.styleNames
+                tips: root.styleTips
+                accessibleName: qsTr("Follow style")
                 currentIndex: root.v.trackStyle
                 enabled: root.usable
                 onActivated: (i) => Cam.set("trackStyle", i)
+                Flash { key: "trackStyle" }
             }
         },
         QuickToggle {
@@ -94,6 +106,7 @@ Card {
             tip: qsTr("Keeps you a steady size in the picture while tracking")
             checked: root.v.autoZoom
             onToggled: (on) => Cam.set("autoZoom", on)
+            Flash { key: "autoZoom" }
         },
         Btn {
             text: qsTr("More tracking settings")
@@ -110,8 +123,10 @@ Card {
         id: cap
         property string text: ""
         property string tip: ""
+        property bool everyApp: false
         spacing: 5
         Text { text: cap.text; color: Theme.textMuted; font.family: Theme.font; font.pixelSize: Theme.small }
+        EveryAppMark { visible: cap.everyApp; anchors.verticalCenter: parent.verticalCenter }
         InfoTip { visible: cap.tip.length > 0; explanation: cap.tip; anchors.verticalCenter: parent.verticalCenter }
     }
     component QuickToggle: Item {

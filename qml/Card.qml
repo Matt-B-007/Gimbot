@@ -16,6 +16,8 @@ Rectangle {
     property alias headerExtras: extras.data
     property alias more: moreColumn.data
     property int padding: Theme.pad + 2
+    property bool everyApp: false // a broadcast sign: these change what every app sees
+    property string flashKey: ""  // outlined briefly when a link elsewhere leads here
 
     // "More" section. moreKey names the app setting that remembers whether
     // it is open; leave it empty for no "More" section.
@@ -38,6 +40,8 @@ Rectangle {
     implicitWidth: 320
     Accessible.role: Accessible.Grouping
     Accessible.name: title
+
+    Flash { key: root.flashKey; anchors.margins: 0; radius: root.radius }
 
     ColumnLayout {
         id: outer
@@ -64,6 +68,11 @@ Rectangle {
                         Accessible.role: Accessible.Heading
                     }
                     InfoTip { visible: root.help.length > 0; explanation: root.help; anchors.verticalCenter: parent.verticalCenter }
+                    EveryAppMark {
+                        visible: root.everyApp
+                        explanation: qsTr("Everything here changes what every app sees, not just this preview")
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
                 Text {
                     visible: root.subtitle.length > 0

@@ -11,6 +11,8 @@ Card {
     id: root
     title: qsTr("Image")
     moreKey: "moreImage"
+    everyApp: true
+    flashKey: "image"
     readonly property var v: Cam.values
     readonly property bool usable: Cam.connected && !v.asleep
     readonly property bool narrow: width < 380 // white balance becomes a drop-down

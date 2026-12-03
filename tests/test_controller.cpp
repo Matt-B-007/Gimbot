@@ -264,6 +264,33 @@ private slots:
         QCOMPARE(mode(), 0); // moving to the preset pauses tracking
         cam->setStartupPreset(-1);
         QCOMPARE(cam->values().value("startupPreset").toInt(), -1);
+        // Saving the start in Settings means no preset is the start (no badge).
+        cam->setStartupPreset(id);
+        cam->startup("use-current");
+        QCOMPARE(cam->values().value("startupPreset").toInt(), -2);
+        cam->startup("reset");
+        QCOMPARE(cam->values().value("startupPreset").toInt(), -1);
+    }
+
+    // The aiming lock and the one-time hints start off and are remembered
+    // across restarts, and changing them doesn't leave the active profile.
+    void uxSettingsRemembered()
+    {
+        for (const char *key : {"aimLocked", "pictureHintSeen", "pauseExplained"})
+            QCOMPARE(cam->values().value(key).toBool(), false);
+        cam->set("fov", 1);
+        cam->saveProfile("Calls");
+        cam->applyProfile("Calls");
+        cam->set("aimLocked", true);
+        cam->set("pauseExplained", true);
+        QCOMPARE(cam->activeProfile(), QString("Calls"));
+        delete cam;
+        cam = new Controller(true);
+        cam->start();
+        waitConnected();
+        QCOMPARE(cam->values().value("aimLocked").toBool(), true);
+        QCOMPARE(cam->values().value("pauseExplained").toBool(), true);
+        QCOMPARE(cam->values().value("pictureHintSeen").toBool(), false);
     }
 
     void activeProfile()

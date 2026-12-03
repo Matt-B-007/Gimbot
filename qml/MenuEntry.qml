@@ -16,6 +16,7 @@ MenuItem {
     property bool showCheck: false
     property bool selected: false
     property real labelWidth: 0
+    property bool danger: false // red text, e.g. Delete
     readonly property bool ticked: showCheck && selected
     implicitHeight: !visible ? 0 : kind === "heading" ? 28 : kind === "footnote" ? 30 : 34
     implicitWidth: Math.max(220, contentItem.implicitWidth + leftPadding + rightPadding + 8)
@@ -41,7 +42,7 @@ MenuItem {
             font.weight: item.kind === "heading" ? Font.DemiBold : Font.Normal
             font.capitalization: item.kind === "heading" ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: item.kind === "heading" ? 0.5 : 0
-            color: item.kind === "heading" ? Theme.textMuted : item.enabled ? Theme.text : Theme.textFaint
+            color: item.kind === "heading" ? Theme.textMuted : !item.enabled ? Theme.textFaint : item.danger ? Theme.danger : Theme.text
             topPadding: item.kind === "heading" ? 6 : 0
         }
         Text {

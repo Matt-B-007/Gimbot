@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Gimbot
 
 // Preset cards with thumbnails, plus "Save this view". Drag a card (or use
-// its menu) to reorder; the drop-down picks where the camera starts.
+// its menu) to reorder; its menu also makes it where the camera starts,
+// shown by a Start badge.
 ColumnLayout {
     id: root
     signal saveRequested()
@@ -31,12 +31,12 @@ ColumnLayout {
         }
         InfoTip {
             explanation: Cam.presets.length >= Cam.maxPresets
-                         ? qsTr("The camera holds %1 presets. Right-click one to update or delete it.").arg(Cam.maxPresets)
-                         : qsTr("Click to go · drag to reorder · right-click for more. The camera holds %1.").arg(Cam.maxPresets)
+                         ? qsTr("The camera holds %1 presets. Right-click one, or use its ⋯, to update, rename, start there or delete it.").arg(Cam.maxPresets)
+                         : qsTr("Click to go · drag to reorder · right-click or ⋯ for more, including where the camera starts. The camera holds %1.").arg(Cam.maxPresets)
         }
         Item { Layout.fillWidth: true } // keeps the choices on the right
         Text {
-            text: qsTr("Glide")
+            text: qsTr("Preset speed")
             color: Theme.textMuted
             font.family: Theme.font
             font.pixelSize: Theme.small + 1
@@ -45,32 +45,7 @@ ColumnLayout {
             id: startGlide
             implicitWidth: 170
             enabled: Cam.connected
-        }
-        Text {
-            Layout.leftMargin: 8
-            text: qsTr("Camera starts at")
-            color: Theme.textMuted
-            font.family: Theme.font
-            font.pixelSize: Theme.small + 1
-        }
-        Select {
-            id: startSelect
-            implicitWidth: 170
-            readonly property var ids: [-1].concat(Cam.presets.map((p) => p.id))
-            model: [qsTr("Straight ahead")].concat(Cam.presets.map((p) => p.name))
-            // "wanted" is the truth; the box's own index can reset itself to
-            // the first row when the list is filled in, so it is put back.
-            readonly property int wanted: ids.indexOf(Cam.values.startupPreset)
-            Binding { target: startSelect; property: "currentIndex"; value: startSelect.wanted }
-            onCurrentIndexChanged: if (currentIndex !== wanted) currentIndex = wanted
-            displayText: wanted < 0 ? qsTr("Where it was set") : (model[wanted] || "")
-            enabled: Cam.connected
-            accessibleName: qsTr("Where the camera points when it turns on")
-            onActivated: (i) => Cam.setStartupPreset(ids[i])
-            Tip {
-                visible: startSelect.hovered && !startSelect.popup.visible
-                text: qsTr("Where the camera points when it turns on. Choosing a preset moves the camera there to save it.")
-            }
+            Flash { key: "smoothness" }
         }
     }
 
@@ -98,10 +73,11 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 Layout.preferredHeight: root.cardHeight
                 corner: 14
-                Accessible.name: qsTr("Go to preset %1").arg(modelData.name)
+                readonly property bool isStart: Cam.values.startupPreset === modelData.id
+                Accessible.name: isStart ? qsTr("Go to preset %1, where the camera starts").arg(modelData.name) : qsTr("Go to preset %1").arg(modelData.name)
                 onClicked: Cam.goToPreset(modelData.id)
-                // How long the trip takes at the current Glide. Where the
-                // camera is and the Glide are passed in so the text updates
+                // How long the trip takes at the current Preset speed. Where the
+                // camera is and the speed are passed in so the text updates
                 // as they change.
                 function tripText(pan, tilt, level) {
                     const seconds = Cam.glideSeconds(modelData.id)
@@ -173,6 +149,26 @@ ColumnLayout {
                     anchors.margins: 10
                     anchors.bottomMargin: 12
                     spacing: 6
+                    Rectangle { // where the camera points when it turns on
+                        visible: card.isStart
+                        implicitWidth: startText.implicitWidth + 12
+                        implicitHeight: 20
+                        radius: 6
+                        color: Theme.selFill
+                        border.width: 1
+                        border.color: Theme.selEdge
+                        Text {
+                            id: startText
+                            anchors.centerIn: parent
+                            text: qsTr("Start")
+                            color: Theme.selText
+                            font.family: Theme.font
+                            font.pixelSize: Theme.small - 1
+                            font.weight: Font.DemiBold
+                        }
+                        HoverHandler { id: startHover }
+                        Tip { visible: startHover.hovered; text: qsTr("The camera points here when it turns on") }
+                    }
                     Text {
                         text: card.modelData.name
                         color: Theme.text
@@ -194,12 +190,20 @@ ColumnLayout {
                 }
                 StyledMenu {
                     id: menu
-                    Action { text: qsTr("Update to current view"); onTriggered: Cam.updatePreset(card.modelData.id) }
-                    Action { text: qsTr("Rename…"); onTriggered: root.renameRequested(card.modelData.id, card.modelData.name) }
-                    Action { text: qsTr("Move left"); enabled: card.modelData.index > 0; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index - 1) }
-                    Action { text: qsTr("Move right"); enabled: card.modelData.index < Cam.presets.length - 1; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index + 1) }
-                    Action { text: qsTr("Start here when the camera turns on"); onTriggered: Cam.setStartupPreset(card.modelData.id) }
-                    Action { text: qsTr("Delete"); onTriggered: root.deleteRequested(card.modelData.id, card.modelData.name) }
+                    // One check column for all, so "Start here" lines up with the rest.
+                    MenuEntry { showCheck: true; text: qsTr("Update to current view"); onTriggered: Cam.updatePreset(card.modelData.id) }
+                    MenuEntry { showCheck: true; text: qsTr("Rename…"); onTriggered: root.renameRequested(card.modelData.id, card.modelData.name) }
+                    MenuEntry { showCheck: true; text: qsTr("Move left"); enabled: card.modelData.index > 0; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index - 1) }
+                    MenuEntry { showCheck: true; text: qsTr("Move right"); enabled: card.modelData.index < Cam.presets.length - 1; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index + 1) }
+                    MenuEntry {
+                        // Ticked when it is the start; choosing it again goes back to straight ahead.
+                        text: qsTr("Start here")
+                        note: card.isStart ? qsTr("unticking starts straight ahead") : qsTr("when the camera turns on")
+                        showCheck: true
+                        selected: card.isStart
+                        onTriggered: Cam.setStartupPreset(card.isStart ? -1 : card.modelData.id)
+                    }
+                    MenuEntry { showCheck: true; danger: true; text: qsTr("Delete"); onTriggered: root.deleteRequested(card.modelData.id, card.modelData.name) }
                 }
             }
         }

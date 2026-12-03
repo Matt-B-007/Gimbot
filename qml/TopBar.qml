@@ -19,7 +19,18 @@ RowLayout {
     signal openShortcuts()
     signal openUpdate()
     spacing: 10
-    readonly property bool compactBar: width < 980
+    // Icons only in a narrow window. Decided from the room the page gives it
+    // (set by the Studio), not from its own width: its full-size buttons
+    // would otherwise hold it wide, so it could never become compact once
+    // the window had been wide.
+    // The switch waits a moment: made during the page's own layout pass
+    // (while the window is resized), Qt 6.4 can drop the re-layout and keep
+    // the wide button sizes.
+    property real room: width
+    property bool compactBar: false
+    onRoomChanged: compactTimer.restart()
+    Component.onCompleted: compactBar = room < 980
+    Timer { id: compactTimer; interval: 0; onTriggered: root.compactBar = root.room < 980 }
 
     Text { // the logo lives in the strip on the left now
         text: qsTr("Studio")

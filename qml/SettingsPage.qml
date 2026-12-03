@@ -215,10 +215,11 @@ Rectangle {
                         sectionId: "motion"
                         navGroup: "camera"
                         title: qsTr("Movement and zoom")
-                        ZoomSpeedRow { Layout.fillWidth: true }
+                        ZoomSpeedRow { Layout.fillWidth: true; alsoKey: "zoomSpeed" }
                         SliderRow {
                             Layout.fillWidth: true
-                            label: qsTr("Top speed when you steer")
+                            label: qsTr("Steering speed")
+                            alsoKey: "gimbalSpeed"
                             tip: qsTr("The aim pad, the arrow keys and dragging the picture. Arrow keys reach it in under half a second and ease to a stop.")
                             from: 10; to: 120; stepSize: 5
                             value: root.v.gimbalSpeed
@@ -226,8 +227,9 @@ Rectangle {
                             onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
                         }
                         SettingRow {
-                            label: qsTr("Glide")
-                            description: qsTr("How fast presets, double-click aiming and Recenter move the camera. When you steer it yourself, Top speed applies instead.")
+                            label: qsTr("Preset speed")
+                            alsoKey: "smoothness"
+                            description: qsTr("How fast presets, double-click aiming and Recenter move the camera. When you steer it yourself, Steering speed applies instead.")
                             GlideSelect { implicitWidth: 200; enabled: root.connected }
                         }
                         SettingRow {
@@ -262,7 +264,41 @@ Rectangle {
                         title: qsTr("Tracking")
                         help: qsTr("How the camera behaves while it follows you.")
                         SettingRow {
+                            label: qsTr("Follow style")
+                            description: qsTr("How the camera keeps you in the picture")
+                            showDescription: true
+                            alsoKey: "trackStyle"
+                            Segmented {
+                                options: [qsTr("Balanced"), qsTr("Room above head"), qsTr("Quick")]
+                                tips: [qsTr("Keeps you near the middle, with even space around you"),
+                                       qsTr("Leaves more space above your head, for standing or tall shots"),
+                                       qsTr("Reacts faster, for when you move around a lot")]
+                                accessibleName: qsTr("Follow style")
+                                currentIndex: root.v.trackStyle
+                                onActivated: (i) => Cam.set("trackStyle", i)
+                            }
+                        }
+                        SettingRow {
+                            // Framing belongs to Person; the reason it's grey stays on screen.
+                            readonly property bool person: (root.v.mode !== 0 ? root.v.mode : root.v.lastTrackingMode) === 2
+                            id: framingRow
+                            label: qsTr("Framing")
+                            description: person ? qsTr("How much of you stays in the picture")
+                                                : qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
+                            showDescription: true
+                            alsoKey: "framing"
+                            Segmented {
+                                options: [qsTr("Full body"), qsTr("Upper body"), qsTr("Close-up")]
+                                accessibleName: qsTr("Framing")
+                                currentIndex: framingRow.person ? root.v.framing : -1
+                                enabled: root.connected && !root.v.asleep && framingRow.person
+                                opacity: enabled ? 1 : 0.5
+                                onActivated: (i) => Cam.set("framing", i)
+                            }
+                        }
+                        SettingRow {
                             label: qsTr("Zoom in automatically while tracking")
+                            alsoKey: "autoZoom"
                             Toggle { checked: root.v.autoZoom; onToggled: Cam.set("autoZoom", checked) }
                         }
                         SettingRow {
@@ -345,6 +381,7 @@ Rectangle {
                         }
                         SettingRow {
                             label: qsTr("Pick who to follow")
+                            showDescription: true
                             description: qsTr("Follows whoever is in the area. When off, you choose the person with a gesture.")
                             Toggle { checked: root.v.zoneAutoSelect; enabled: root.connected; onToggled: Cam.set("zoneAutoSelect", checked) }
                         }
@@ -361,9 +398,16 @@ Rectangle {
                     Section {
                         sectionId: "image"
                         title: qsTr("Image")
+                        everyApp: true
+                        help: qsTr("Brightness, white balance, HDR, mirror and the face settings are also on the Studio page, in the Image card.")
                         headerExtras: Btn { text: qsTr("Reset all"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.resetImage() }
 
-                        Label2 { text: qsTr("Field of view") }
+                        AlsoLink { key: "image"; text: qsTr("The main image settings are also on the Studio page") }
+                        Row {
+                            spacing: 6
+                            Label2 { text: qsTr("Field of view"); anchors.verticalCenter: parent.verticalCenter }
+                            AlsoLink { key: "fov"; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         Segmented {
                             Layout.fillWidth: true
                             stretch: true
@@ -582,7 +626,13 @@ Rectangle {
                         help: qsTr("What the camera does when it turns on, and when it goes to sleep.")
                         SettingRow {
                             label: qsTr("Camera starts at")
-                            description: qsTr("Where the camera points, and its zoom, when it turns on. Saved on the camera. A preset can be the start too: right-click it in the Studio.")
+                            readonly property string startName: {
+                                for (const p of Cam.presets) if (p.id === root.v.startupPreset) return p.name
+                                return ""
+                            }
+                            showDescription: true
+                            description: (startName.length > 0 ? qsTr("Now: the “%1” preset. ").arg(startName) : root.v.startupPreset === -1 ? qsTr("Now: straight ahead. ") : "")
+                                         + qsTr("Saved on the camera. A preset can be the start too: choose Start here in its menu in the Studio.")
                             Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.startup("use-current") }
                             Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.startup("go") }
                             Btn { text: qsTr("Reset"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.startup("reset") }

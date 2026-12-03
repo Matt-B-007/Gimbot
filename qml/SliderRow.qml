@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Gimbot
 
 // Labeled slider. `moved(value)` fires live while dragging.
 ColumnLayout {
@@ -15,6 +16,8 @@ ColumnLayout {
     property bool dim: false
     property string tip: ""
     property bool showHeader: true // off when the label and value are shown elsewhere
+    property string alsoKey: ""  // also on the Studio page: a link that shows it there
+    property string flashKey: "" // outlined briefly when a link elsewhere leads here
     signal moved(real value)
 
     spacing: 8
@@ -24,13 +27,15 @@ ColumnLayout {
     RowLayout {
         visible: root.showHeader
         Layout.fillWidth: true
+        spacing: 8
         Text {
             text: root.label
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
-            Layout.fillWidth: true
         }
+        AlsoLink { visible: root.alsoKey.length > 0; key: root.alsoKey }
+        Item { Layout.fillWidth: true }
         Text {
             text: root.valueText
             color: Theme.textMuted
@@ -51,6 +56,10 @@ ColumnLayout {
         Accessible.description: root.tip
         hoverEnabled: true
         Tip { visible: slider.hovered && root.tip.length > 0 && !slider.pressed; text: root.tip }
+        Flash { // around the header too (it sits in the slider: a layout would place it)
+            key: root.flashKey
+            anchors.topMargin: root.showHeader ? -(slider.y + 6) : -6
+        }
         onMoved: root.moved(value)
         // Keep following the model unless the user is dragging.
         Binding on value { value: root.value; when: !slider.pressed }

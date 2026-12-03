@@ -3,29 +3,32 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Every keyboard shortcut on one page. Opens with ? or Help › Keyboard shortcuts.
+// What the mouse does on the picture and the presets, and every keyboard
+// shortcut, on one page. Opens with ? or Help › Tips and shortcuts.
 Sheet {
     id: root
-    title: qsTr("Keyboard shortcuts")
+    title: qsTr("Tips and shortcuts")
     iconName: "help"
     maxWidth: 560
     readonly property var groups: [
-        { name: qsTr("Camera"), keys: [
+        { name: qsTr("Mouse"), keys: [
+            [qsTr("Double-click"), qsTr("Point the camera at that spot in the picture")],
+            [qsTr("Drag"), qsTr("Steer from the picture; the further you drag, the faster")],
+            [qsTr("Scroll"), qsTr("Zoom in and out on the picture")],
+            [qsTr("Right-click a preset"), qsTr("Update, rename, start here or delete it (or use its ⋯)")],
+            [qsTr("Drag a preset"), qsTr("Put the presets in a different order")] ] },
+        { name: qsTr("Keyboard"), keys: [
             ["↑ ↓ ← →", qsTr("Move the camera (hold)")],
             ["Home", qsTr("Point straight ahead")],
             ["+  −", qsTr("Zoom in and out")],
             ["Ctrl T", qsTr("Tracking on or off")],
             ["Ctrl L", qsTr("Sleep or wake")],
-            ["Ctrl 1–3", qsTr("Go to a preset")] ] },
-        { name: qsTr("Mouse"), keys: [
-            [qsTr("Double-click"), qsTr("Point the camera at that spot")],
-            [qsTr("Drag"), qsTr("Steer; the further you drag, the faster")],
-            [qsTr("Scroll"), qsTr("Zoom")],
-            [qsTr("Right-click a preset"), qsTr("Rename, move or delete it")] ] },
+            ["Ctrl 1–3", qsTr("Go to a preset")],
+            ["Ctrl Shift A", qsTr("Lock or unlock aiming on the picture (or its Lock button)")] ] },
         { name: qsTr("App"), keys: [
             ["Ctrl K", qsTr("Search all commands")],
             ["Ctrl ,", qsTr("Settings")],
-            ["?", qsTr("This list")],
+            ["?", qsTr("This page")],
             ["Esc", qsTr("Close / back")],
             ["Ctrl Q", qsTr("Quit")] ] }
     ]

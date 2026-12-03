@@ -9,8 +9,8 @@ import QtQml.Models
 import Gimbot
 
 // Live video with double-click-to-aim, drag-to-steer, scroll-to-zoom, the framing
-// grid, the preview bar (quality, grid, preview on/off) and the floating
-// tracking-mode dock.
+// grid, the preview bar (quality, aiming lock, grid, preview on/off) and the
+// floating "Follow" tracking-mode dock.
 Rectangle {
     id: root
     property bool windowVisible: true
@@ -19,7 +19,14 @@ Rectangle {
     signal openArea() // from the "Tracking area on" notice
     property real aimX: -1
     property real aimY: -1
-    property bool clickedOnce: false // the hover hint stops once you've used the preview
+    // The mouse hint shows until you've used the picture, and once more after
+    // an update (Main clears the setting).
+    readonly property bool clickedOnce: Cam.values.pictureHintSeen === true
+    function used() { if (!clickedOnce) Cam.set("pictureHintSeen", true) }
+    // Locked: double-click, drag and scroll on the picture leave the camera
+    // alone (the aim pad and the keys still work).
+    readonly property bool locked: Cam.values.aimLocked === true
+    function showLockedHint() { lockedHint.opacity = 1; lockedHintTimer.restart() }
     property bool zoneEditing: false // the zone is drawn on the picture to edit
     readonly property size videoSize: videoRunning ? qcam.cameraFormat.resolution : Qt.size(0, 0)
     readonly property real videoFps: videoRunning ? qcam.cameraFormat.maxFrameRate : 0
@@ -36,7 +43,8 @@ Rectangle {
                                         : Cam.simulated ? Platform.simulatedPreviewChoices() : []
     // The menu: Auto, then a heading before each shape's group, then a note.
     readonly property var menuRows: {
-        const rows = [{ kind: "choice", key: "", label: qsTr("Auto"),
+        const rows = [{ kind: "heading", key: "top", label: qsTr("This window only"), note: "" },
+                      { kind: "choice", key: "", label: qsTr("Auto"),
                      note: root.autoQuality && root.currentLabel.length > 0 ? qsTr("now %1").arg(root.currentLabel) : qsTr("sharpest for this window") }]
         const headings = [qsTr("Widescreen 16:9"), qsTr("4:3 · black bars at the sides"), qsTr("Other sizes")]
         let shape = -1
@@ -45,7 +53,7 @@ Rectangle {
             rows.push({ kind: "choice", key: c.key, label: c.label, note: c.note })
         }
         rows.push({ kind: "footnote", key: "f", label: formatChoices.length === 0 ? qsTr("More choices appear when the camera's video is available")
-                                                                                 : qsTr("This preview only. Other apps choose their own."), note: "" })
+                                                                                 : qsTr("Zoom, OBS and other apps choose their own."), note: "" })
         return rows
     }
     readonly property string currentLabel: videoRunning && videoSize.width > 0
@@ -249,17 +257,23 @@ Rectangle {
         preventStealing: true // or the page's scrolling takes an up-and-down drag
         enabled: Cam.connected && !Cam.values.asleep && !root.zoneEditing
         hoverEnabled: true
-        cursorShape: !enabled ? Qt.ArrowCursor : steering ? Qt.SizeAllCursor : Qt.CrossCursor
+        cursorShape: !enabled || root.locked ? Qt.ArrowCursor : steering ? Qt.SizeAllCursor : Qt.CrossCursor
         acceptedButtons: Qt.LeftButton
         property real pressX: 0
         property real pressY: 0
         property bool steering: false
         readonly property real reach: Math.min(width, height) * 0.35 // drag this far for full speed
-        onPressed: (mouse) => { pressX = mouse.x; pressY = mouse.y; steering = false }
+        property bool hintedThisPress: false
+        onPressed: (mouse) => { pressX = mouse.x; pressY = mouse.y; steering = false; hintedThisPress = false }
         onPositionChanged: (mouse) => {
             if (!pressed) return
             const dx = mouse.x - pressX, dy = mouse.y - pressY
             if (!steering && Math.hypot(dx, dy) < 8) return
+            if (root.locked) {
+                if (!hintedThisPress) { hintedThisPress = true; root.showLockedHint() }
+                return
+            }
+            if (!steering) root.used()
             steering = true
             const ease = (v) => Math.sign(v) * Math.min(1, Math.pow(Math.abs(v), 1.5)) // gentle near the start
             Cam.move(ease(-dy / reach), ease(dx / reach))
@@ -268,7 +282,8 @@ Rectangle {
         // Double-click to point the camera there (a single click is too easy
         // to make by accident while reaching for something else).
         onDoubleClicked: (mouse) => {
-            root.clickedOnce = true
+            if (root.locked) { root.showLockedHint(); return }
+            root.used()
             // Map to the picture itself, not the letterboxed area around it.
             const r = root.videoRunning ? output.contentRect : Qt.rect(0, 0, width, height)
             const x = (mouse.x - r.x) / r.width, y = (mouse.y - r.y) / r.height
@@ -280,7 +295,11 @@ Rectangle {
             Cam.aimAt(x, y)
         }
         onCanceled: if (steering) { steering = false; Cam.stopMove() }
-        onWheel: (wheel) => Cam.zoomBy(wheel.angleDelta.y > 0 ? 5 : -5)
+        onWheel: (wheel) => {
+            // Locked: the scroll goes to the page instead.
+            if (root.locked) { wheel.accepted = false; return }
+            Cam.zoomBy(wheel.angleDelta.y > 0 ? 5 : -5)
+        }
     }
 
     // Drag-to-steer: a line from where you pressed to the pointer.
@@ -307,7 +326,7 @@ Rectangle {
     }
 
     Tip {
-        visible: !root.clickedOnce && pointer.containsMouse && !pointer.pressed && Cam.connected && !Cam.values.asleep && !bar.hovered
+        visible: !root.clickedOnce && !root.locked && pointer.containsMouse && !pointer.pressed && Cam.connected && !Cam.values.asleep && !bar.hovered
         // Inside the picture, bottom left: its usual place above would cover the top bar.
         x: 16
         y: root.height - height - 70
@@ -325,6 +344,36 @@ Rectangle {
         Rectangle { anchors.fill: parent; radius: 22; color: "transparent"; border.width: 2; border.color: Theme.accent }
         Rectangle { anchors.centerIn: parent; width: 5; height: 5; radius: 2.5; color: Theme.accent }
         Timer { id: fade; interval: 900; onTriggered: reticle.opacity = 0 }
+    }
+
+    Rectangle { // a moment's reminder when the locked picture is clicked or dragged
+        id: lockedHint
+        anchors.centerIn: parent
+        z: 3
+        implicitWidth: lockedRow.implicitWidth + 28
+        implicitHeight: 40
+        radius: 10
+        color: Qt.rgba(0.05, 0.07, 0.09, 0.92)
+        border.width: 1
+        border.color: Qt.rgba(0.984, 0.749, 0.141, 0.6)
+        opacity: 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+        Timer { id: lockedHintTimer; interval: 1800; onTriggered: lockedHint.opacity = 0 }
+        Row {
+            id: lockedRow
+            anchors.centerIn: parent
+            spacing: 8
+            Icon { name: "lock"; size: 15; color: "#fde68a"; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Aiming is locked. Unlock it with the Lock button or Ctrl+Shift+A.")
+                color: "#e8edf4"
+                font.family: Theme.font
+                font.pixelSize: Theme.small
+                font.weight: Font.Medium
+            }
+        }
     }
 
     ZoneOverlay {
@@ -353,7 +402,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 18
-        visible: root.width > 900 && Cam.connected && !Cam.values.asleep && !pointer.steering && !root.clickedOnce
+        visible: root.width > 900 && Cam.connected && !Cam.values.asleep && !pointer.steering && !root.clickedOnce && !root.locked
         text: qsTr("Double-click to point the camera there")
         color: "#9aa6b8"
         font.family: Theme.font
@@ -429,6 +478,42 @@ Rectangle {
                             font.weight: Font.Medium
                         }
                         Icon { name: "chevron-down"; size: 12; color: "#d5dce6" }
+                    }
+                }
+                AbstractButton { // aiming lock
+                    id: lockBtn
+                    implicitHeight: 28
+                    implicitWidth: lockRow.implicitWidth + 18
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    checkable: true
+                    checked: root.locked
+                    onClicked: Cam.set("aimLocked", !root.locked) // the setting stays the truth
+                    Accessible.name: root.locked ? qsTr("Aiming locked. Unlock") : qsTr("Lock aiming on the picture")
+                    Tip {
+                        visible: lockBtn.hovered
+                        text: root.locked ? qsTr("Unlock: double-click, drag and scroll on the picture move the camera again")
+                                          : qsTr("Lock aiming: double-click, drag and scroll on the picture won't move the camera. The aim pad and keys still work.")
+                        shortcut: "Ctrl Shift A"
+                    }
+                    background: Rectangle {
+                        radius: 14
+                        color: root.locked ? Qt.rgba(0.984, 0.749, 0.141, 0.18) : lockBtn.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+                        border.width: lockBtn.visualFocus ? 2 : root.locked ? 1 : 0
+                        border.color: lockBtn.visualFocus ? Theme.accentText : Qt.rgba(0.984, 0.749, 0.141, 0.6)
+                    }
+                    contentItem: Row {
+                        id: lockRow
+                        spacing: 6
+                        Icon { name: root.locked ? "lock" : "unlock"; size: 14; color: root.locked ? "#fde68a" : "#e8edf4"; anchors.verticalCenter: parent.verticalCenter }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.locked ? qsTr("Aiming locked") : qsTr("Lock")
+                            color: "#e8edf4"
+                            font.family: Theme.font
+                            font.pixelSize: Theme.small
+                            font.weight: Font.Medium
+                        }
                     }
                 }
                 BarIcon {
@@ -524,28 +609,53 @@ Rectangle {
             }
         }
     }
-    // Floating tracking-mode dock. Choosing a mode turns tracking on; the
-    // Tracking switch turns it off. While off, the mode it will use is shown
-    // faded.
-    Segmented {
-        id: dock
+    Rectangle {
+        // Floating tracking-mode dock, labelled "Follow". Choosing a mode
+        // turns tracking on; the Tracking switch turns it off. While off,
+        // the mode it will use is shown faded.
+        id: dockBox
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
         visible: !Cam.values.asleep && !pointer.steering && !root.zoneEditing
-        onVideo: true
-        pill: true
-        itemHeight: 38
-        readonly property var modes: [2, 1, 3, 5, 4]
-        readonly property bool on: Cam.values.mode !== 0
-        options: [qsTr("Person"), qsTr("Group"), qsTr("Hand"), qsTr("Desk"), qsTr("Whiteboard")]
-        tips: [qsTr("Follow one person"), qsTr("Keep everyone in the picture"), qsTr("Follow your raised hand"),
-               qsTr("Look down at your desk"), qsTr("Frame a whiteboard")]
-        accessibleName: qsTr("Tracking mode")
-        currentIndex: modes.indexOf(on ? Cam.values.mode : Cam.values.lastTrackingMode)
-        opacity: on ? 1 : 0.72
-        onActivated: (i) => Cam.set("mode", modes[i])
-        enabled: Cam.connected
+        implicitWidth: dockRow.implicitWidth + 6
+        implicitHeight: dock.implicitHeight
+        radius: height / 2
+        color: Theme.overlay
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.1)
+        Row {
+            id: dockRow
+            x: 2
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                leftPadding: 14
+                rightPadding: 2
+                text: qsTr("Follow")
+                color: "#9aa6b8"
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 1
+                font.weight: Font.Medium
+            }
+            Segmented {
+                id: dock
+                onVideo: true
+                pill: true
+                itemHeight: 38
+                color: "transparent" // the box around it is the background
+                border.width: 0
+                readonly property var modes: [2, 1, 3, 5, 4]
+                readonly property bool on: Cam.values.mode !== 0
+                options: [qsTr("Person"), qsTr("Group"), qsTr("Hand"), qsTr("Desk"), qsTr("Whiteboard")]
+                tips: [qsTr("Follow one person"), qsTr("Keep everyone in the picture"), qsTr("Follow your raised hand"),
+                       qsTr("Look down at your desk"), qsTr("Frame a whiteboard")]
+                accessibleName: qsTr("Follow: tracking mode")
+                currentIndex: modes.indexOf(on ? Cam.values.mode : Cam.values.lastTrackingMode)
+                opacity: on ? 1 : 0.72
+                onActivated: (i) => Cam.set("mode", modes[i])
+                enabled: Cam.connected
+            }
+        }
     }
 
     component BarIcon: AbstractButton {

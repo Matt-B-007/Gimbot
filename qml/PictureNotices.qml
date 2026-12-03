@@ -24,10 +24,19 @@ ColumnLayout {
     // they're being laid out, which can crash Qt's layouts.)
     readonly property var kinds: ["paused", "profile", "focus", "exposure", "wb", "mirror", "zone", "flip"]
     function info(kind) {
-        if (!Cam.connected) return { on: false, text: "", action: "", tip: "", warn: false, run: null }
+        if (!Cam.connected) return { on: false, text: "", detail: "", action: "", tip: "", warn: false, run: null }
         switch (kind) {
-        case "paused": return { on: Cam.trackingPaused && v.mode === 0, warn: true, text: qsTr("Paused: you moved the camera"), action: qsTr("Resume"),
-                                tip: qsTr("Track as %1 again (Ctrl+T)").arg(modeNames[v.lastTrackingMode] || qsTr("Person")), run: () => Cam.resumeTracking() }
+        case "paused": {
+            // The first time, it says what happened and what to do; after
+            // that, the short form.
+            const first = !v.pauseExplained
+            return { on: Cam.trackingPaused && v.mode === 0, warn: true,
+                     text: first ? qsTr("Tracking paused because you moved the camera.") : qsTr("Paused: you moved the camera"),
+                     detail: !first ? "" : v.autoResume ? qsTr("It resumes by itself after %1 s, or press Resume now.").arg(v.autoResumeSeconds)
+                                                        : qsTr("Press Resume, or let it resume by itself: Settings › Tracking."),
+                     action: qsTr("Resume"),
+                     tip: qsTr("Track as %1 again (Ctrl+T)").arg(modeNames[v.lastTrackingMode] || qsTr("Person")), run: () => Cam.resumeTracking() }
+        }
         case "profile": return { on: Cam.activeProfile.length > 0, warn: false, text: qsTr("Profile: %1").arg(Cam.activeProfile), action: "",
                                  tip: qsTr("Change any setting to leave the profile"), run: null }
         case "focus": return { on: !v.autoFocus, warn: false, text: qsTr("Manual focus"), action: qsTr("Back to auto"), tip: "", run: () => Cam.set("autoFocus", true) }
@@ -40,6 +49,7 @@ ColumnLayout {
         }
         return { on: false, text: "", action: "", tip: "", warn: false, run: null }
     }
+    function detailOf(n) { return n.detail === undefined ? "" : n.detail }
 
     Repeater {
         model: root.kinds
@@ -48,31 +58,55 @@ ColumnLayout {
             required property string modelData // the kind
             readonly property var n: root.info(modelData)
             visible: n.on
-            implicitHeight: 30
+            readonly property string detail: root.detailOf(n)
+            implicitHeight: Math.max(30, noticeRow.implicitHeight + 12)
             implicitWidth: noticeRow.implicitWidth + 12 + (n.action.length > 0 ? 6 : 12)
             radius: 8
             color: Qt.rgba(0.1, 0.13, 0.17, 0.9)
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.08)
             Accessible.role: Accessible.StaticText
-            Accessible.name: n.text
+            Accessible.name: detail.length > 0 ? n.text + " " + detail : n.text
             HoverHandler { id: noticeHover }
             Tip { visible: noticeHover.hovered && notice.n.tip.length > 0; text: notice.n.tip }
-            RowLayout {
+            // Once the longer "paused" notice has been seen and goes away,
+            // the short one is used from then on.
+            readonly property bool longShown: detail.length > 0 && notice.visible
+            property bool seen: false
+            onLongShownChanged: {
+                if (longShown) seen = true
+                else if (seen) Cam.set("pauseExplained", true)
+            }
+            Component.onCompleted: if (longShown) seen = true
+            Row { // positioners, not layouts: the wrapped line can't make it re-lay itself out
                 id: noticeRow
                 anchors.left: parent.left
                 anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
-                Text {
-                    text: notice.n.text
-                    color: notice.n.warn ? "#fde68a" : "#e8edf4"
-                    font.family: Theme.font
-                    font.pixelSize: Theme.small
-                    font.weight: Font.Medium
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Text {
+                        text: notice.n.text
+                        color: notice.n.warn ? "#fde68a" : "#e8edf4"
+                        font.family: Theme.font
+                        font.pixelSize: Theme.small
+                        font.weight: notice.detail.length > 0 ? Font.DemiBold : Font.Medium
+                    }
+                    Text {
+                        visible: notice.detail.length > 0
+                        width: 380
+                        text: notice.detail
+                        color: "#e8edf4"
+                        font.family: Theme.font
+                        font.pixelSize: Theme.small
+                        wrapMode: Text.WordWrap
+                    }
                 }
                 AbstractButton {
                     id: act
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: notice.n.action.length > 0
                     implicitHeight: 22
                     implicitWidth: actText.implicitWidth + 16

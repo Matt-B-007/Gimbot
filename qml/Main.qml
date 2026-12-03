@@ -25,8 +25,33 @@ ApplicationWindow {
         // Once after an update: say so, with What's new and the tour.
         // (New installs get the tour by itself instead.)
         const last = Cam.values.lastRunVersion
-        if (last && last !== Platform.version && !screenshotMode) studio.updatedFrom = last
+        if (last && last !== Platform.version && !screenshotMode) {
+            studio.updatedFrom = last
+            Cam.set("pictureHintSeen", false) // the picture's mouse hint, once more
+        }
         if (last !== Platform.version) Cam.set("lastRunVersion", Platform.version)
+    }
+
+    // "Also on the Studio page": open the page, bring the setting into view,
+    // then outline it for a moment.
+    Connections {
+        target: Highlight
+        function onGoTo(page, key) {
+            if (page === "studio") {
+                window.page = "studio"
+                studio.reveal(key)
+            } else {
+                window.openSettings(key)
+            }
+            flashTimer.key = key
+            flashTimer.restart()
+        }
+    }
+    Timer {
+        id: flashTimer
+        property string key: ""
+        interval: Theme.normal + 120 // after the page has faded in and laid out
+        onTriggered: Highlight.flash(key)
     }
 
     // Live gimbal angles only while someone can see them.
@@ -265,10 +290,11 @@ ApplicationWindow {
                 { title: qsTr("Check for updates"), icon: "download", run: () => { Updater.check(); window.openSettings("app") } },
                 { title: Updater.state === "available" && Updater.canInstall ? qsTr("Install Gimbot %1").arg(Updater.latestVersion) : "", icon: "download", run: () => updateDialog.open() },
                 { title: qsTr("Report a problem"), icon: "bug", keywords: "bug issue help", run: () => report.open() },
-                { title: qsTr("Keyboard shortcuts"), hint: "?", icon: "help", keywords: "keys hotkeys", run: () => shortcutsDialog.open() },
+                { title: qsTr("Tips and shortcuts"), hint: "?", icon: "help", keywords: "keys hotkeys keyboard mouse", run: () => shortcutsDialog.open() },
+                { title: Cam.values.aimLocked ? qsTr("Unlock aiming on the picture") : qsTr("Lock aiming on the picture"), hint: "Ctrl Shift A", icon: "lock", keywords: "lock freeze double-click drag scroll", run: () => Cam.set("aimLocked", !Cam.values.aimLocked) },
                 { title: qsTr("Show the tour"), icon: "help", keywords: "help tips intro", run: () => window.startTour() },
                 { title: qsTr("Check movement directions"), icon: "move", keywords: "invert reversed up down", run: () => directionCheck.open() },
-                { title: qsTr("Glide: %1").arg([qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")][(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide movement presets", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
+                { title: qsTr("Preset speed: %1").arg([qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")][(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide movement presets", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
                 { title: qsTr("Uninstall Gimbot"), icon: "power", keywords: "remove delete", run: () => uninstallDialog.open() },
                 { title: qsTr("About Gimbot"), icon: "info", run: () => about.open() },
                 { title: qsTr("Quit Gimbot"), hint: "Ctrl Q", icon: "power", run: () => Qt.quit() }
@@ -322,6 +348,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+T"; enabled: Cam.connected; onActivated: Cam.toggleTracking() }
     Shortcut { sequence: "Ctrl+L"; enabled: Cam.connected; onActivated: Cam.set("asleep", !Cam.values.asleep) }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Shift+A"; onActivated: Cam.set("aimLocked", !Cam.values.aimLocked) }
     Shortcut { sequence: "Ctrl+1"; onActivated: Cam.goToPresetIndex(0) }
     Shortcut { sequence: "Ctrl+2"; onActivated: Cam.goToPresetIndex(1) }
     Shortcut { sequence: "Ctrl+3"; onActivated: Cam.goToPresetIndex(2) }

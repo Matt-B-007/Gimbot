@@ -17,7 +17,7 @@ Popup {
         { target: "presets", title: qsTr("Presets"),
           text: qsTr("Save the current view and come back to it with one click, or with Ctrl+1, 2, 3. The camera holds three.") },
         { target: "bar", title: qsTr("Find anything"),
-          text: qsTr("Press Ctrl+K to search every command. Help, the ? at the bottom left, has this tour, shortcuts and bug reports.") }
+          text: qsTr("Press Ctrl+K to search every command. Help, the ? at the bottom left, has this tour, tips and shortcuts, and bug reports.") }
     ]
     readonly property Item target: targets ? targets[steps[step].target] : null
     readonly property rect hole: {

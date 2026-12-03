@@ -102,7 +102,7 @@ Rectangle {
     StyledMenu {
         id: helpMenu
         MenuEntry { text: qsTr("Show the tour"); onTriggered: root.openTour() }
-        MenuEntry { text: qsTr("Keyboard shortcuts"); onTriggered: root.openShortcuts() }
+        MenuEntry { text: qsTr("Tips and shortcuts"); note: "?"; onTriggered: root.openShortcuts() }
         MenuEntry { text: qsTr("Search all commands"); onTriggered: root.openPalette() }
         MenuEntry { text: qsTr("Check camera directions"); onTriggered: root.openDirectionCheck() }
         MenuLine {}

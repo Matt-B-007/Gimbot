@@ -9,15 +9,19 @@ ColumnLayout {
     id: root
     spacing: 8
     readonly property bool useDefault: Cam.values.zoomSpeed === 0
+    property string alsoKey: "" // Settings' copy: "Also on the Studio page"
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        Text { text: qsTr("Camera's default zoom speed"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontSize - 1; Layout.fillWidth: true }
+        Text { text: qsTr("Camera's default zoom speed"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontSize - 1 }
+        AlsoLink { visible: root.alsoKey.length > 0; key: root.alsoKey }
+        Item { Layout.fillWidth: true }
         Toggle {
             checked: root.useDefault
             accessibleName: qsTr("Camera's default zoom speed")
             tip: qsTr("Switch off to choose a speed yourself")
             onToggled: Cam.set("zoomSpeed", checked ? 0 : 5)
+            Flash { key: "zoomSpeed" }
         }
     }
     SliderRow {

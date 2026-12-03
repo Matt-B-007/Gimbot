@@ -43,18 +43,19 @@ curl -fsSL https://raw.githubusercontent.com/Matt-B-007/Gimbot/main/install.sh |
 
 ## What it does
 
-- **Live preview** at the sharpest quality for your window (or pick one from the quality menu): double-click anywhere to point the camera there, press and drag to steer, scroll to zoom, framing grid. While tracking, a blue frame and dot match the camera's own light
-- **Tracking switch** on the main screen, plus person (full body, upper body, close-up), group, hand, desk and whiteboard modes, field of view and style. Moving the camera by hand pauses tracking with a clear **Resume** button (or resume automatically)
-- **Speeds you can see**: a Top speed for steering (aim pad, arrow keys, dragging), shown in degrees per second and how long edge to edge takes, with the live speed while you steer; and a Glide for presets, double-click and Recenter: Fast, Normal 60°/s, Smooth 30°/s or Cinematic 12°/s, with each preset's trip time on hover
+- **Live preview** at the sharpest quality for your window (or pick one from the quality menu): double-click anywhere to point the camera there, press and drag to steer, scroll to zoom, framing grid, and a **Lock** (Ctrl+Shift+A) so a stray click can't move the camera mid-call. While tracking, a blue frame and dot match the camera's own light
+- **Tracking switch** on the main screen, plus person (full body, upper body, close-up), group, hand, desk and whiteboard modes, field of view and follow style (Balanced, Room above head, Quick). Moving the camera by hand pauses tracking with a clear **Resume** button (or resume automatically)
+- **Speeds you can see**: a Steering speed (aim pad, arrow keys, dragging), shown in degrees per second and how long edge to edge takes, with the live speed while you steer; and a Preset speed for presets, double-click and Recenter: Fast, Normal 60°/s, Smooth 30°/s or Cinematic 12°/s, with each preset's trip time on hover
 - **Preview quality** grouped into widescreen (16:9) and 4:3 sizes, each marked sharpest, smoothest or lightest
 - **Aim pad**: drag the circle to move (a little is slow, to the edge is fast; let go to stop), with the live angle beside it. Up is up and right is right everywhere, with a two-step direction check if your camera disagrees
-- **Main screen** has what you change during a call: white balance chips, focus and exposure (auto/manual), gestures, voice commands, tracking area, a profile switcher and a status line that says what the camera is doing and how to fix problems
-- **Presets** with thumbnails, Ctrl+1–3 (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, and pick which one the camera starts at
+- **Main screen** has what you change during a call: white balance chips, focus and exposure (auto/manual), gestures, voice commands, tracking area, and a profile switcher
+- **Presets** with thumbnails, Ctrl+1–3 (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, and "Start here" to make one where the camera starts (it gets a Start badge)
+- **Settings that are in two places say so**: "Also on the Studio page" takes you to the other copy and outlines it, and a small broadcast sign marks what changes the picture for every app, not just the preview
 - **Notices on the picture** only when something needs saying (tracking paused, manual focus, mirrored…), each with the button that deals with it
 - **Tracking area drawn on the picture**: drag its corners, or the ends of a bar showing the whole turning range for areas wider than the picture
 - **Camera states** with a clear next step: no camera, another app using the video, asleep (with the sleep picture choice), preview off
 - **Status light level** (Off, 1–3) shown in Settings › Camera; the SDK can read it but not change it
-- **Quick controls**: zoom buttons (1×, 2×, max), a sleep timer next to the Sleep button, anti-flicker and hue under Image, and every shortcut on one page (press `?`)
+- **Quick controls**: zoom buttons (1×, 2×, max), a sleep timer next to the Sleep button, anti-flicker and hue under Image, and every mouse action and shortcut on one Tips and shortcuts page (press `?`)
 - **Every Tiny 2 setting in the SDK**, in seven groups: tracking area, startup position and mode, sleep timer, sleep picture, microphone during sleep, automatic mic volume, voice commands and language, field of view, exposure/shutter, focus, white balance presets and temperature, brightness/contrast/saturation/sharpness/hue, anti-flicker, HDR, mirror, zoom speed, gestures, reverse pan, guide light, factory reset
 - **Profiles**: save whole setups ("Meetings", "Streaming"), switch in one click, import/export
 - **Automatic camera detection**: plug in and it connects; unplug and it waits

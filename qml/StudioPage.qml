@@ -37,6 +37,16 @@ FocusScope {
     property bool readmePicture: false // screenshots for the README: no pending update shown
     property alias previewError: previewView.error // screenshots of the "busy" state
 
+    // Show the card that holds a setting (a link from Settings leads here):
+    // its tab in a narrow window, and its More section if it's in there.
+    function reveal(key) {
+        zoneEditing = false
+        const tab = { fov: 0, framing: 0, trackStyle: 0, autoZoom: 0, gimbalSpeed: 1, zoomSpeed: 1, image: 2 }[key]
+        if (tab !== undefined) compactTab = tab
+        if (key === "trackStyle" || key === "autoZoom") Cam.set("moreTracking", true)
+        if (key === "zoomSpeed") Cam.set("moreAim", true)
+    }
+
     readonly property alias tourTargets: tourTargets
     QtObject {
         id: tourTargets
@@ -116,6 +126,8 @@ FocusScope {
         TopBar {
             id: topBar
             Layout.fillWidth: true
+            Layout.minimumWidth: 0 // never holds the page wider than the window
+            room: root.width - 40
             hideUpdate: root.readmePicture
             onOpenPalette: root.openPalette()
             onOpenSettings: root.openSettings()

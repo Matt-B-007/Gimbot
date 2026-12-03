@@ -3,6 +3,37 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.20 (2026-12-01)
+Easier to learn: the changes a UX review asked for.
+- **Clearer names.** Glide is now **Preset speed**, Top speed is
+  **Steering speed**, and Style is **Follow style**: Balanced, Room above
+  head or Quick. The modes on the picture are labelled **Follow**.
+- **"Every app" sign.** A small broadcast sign beside Field of view, Zoom
+  and the Image card means the change reaches Zoom, OBS and every other app,
+  not just this preview. The quality menu says **This window only**.
+- **Settings in two places say so.** In Settings, "Also on the Studio page"
+  takes you to the other copy and outlines it for a moment. Settings ›
+  Tracking now also has Follow style and Framing.
+- **Lock aiming** on the picture (the Lock button, or Ctrl+Shift+A): a
+  stray double-click, drag or scroll can't move the camera mid-call. The aim
+  pad and the keys still work.
+- **Start here** is in each preset's menu, ticked on the one the camera
+  starts at, and that preset shows a **Start** badge. "Camera starts at"
+  left the presets' header (it's still in Settings, which now says which
+  preset is the start).
+- **Tips and shortcuts** (Help, or press ?) starts with what the mouse
+  does: double-click, drag, scroll, right-click and drag a preset.
+- **Kept on screen:** why Framing is grey ("Only for Follow: Person"),
+  what "Pick who to follow" off means, and the mic-while-asleep warning.
+- **The first time tracking pauses,** the notice says why and what to do;
+  after that it's the short one. The picture's mouse hint stays until you've
+  used the picture, and comes back once after an update.
+- **Fixed:** making the window narrow after it had been wide left the
+  Studio page too wide, cut off on the right, because the top bar never
+  switched to its compact icons.
+- **Fixed:** Settings' "Use current view" and "Reset" for the start
+  position now clear a preset's Start badge.
+
 ## 0.1.0-beta.19 (2026-11-30)
 A polish release: every screen tidied, with nothing taken away.
 - **One look for "selected"** everywhere a choice is picked: a soft purple

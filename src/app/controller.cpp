@@ -295,6 +295,9 @@ void Controller::defineSettings()
     def("theme", Kind::App, 0, {}); // 0 follow system, 1 dark, 2 light
     def("systemAccent", Kind::App, false, {});
     def("plainBackground", Kind::App, false, {}); // no dot pattern behind empty areas
+    def("aimLocked", Kind::App, false, {});       // the picture ignores double-click, drag and scroll
+    def("pictureHintSeen", Kind::App, false, {}); // the picture's mouse hint, until used (again after an update)
+    def("pauseExplained", Kind::App, false, {});  // the longer "paused" notice has been shown once
 }
 
 // ---------------------------------------------------------------- plumbing
@@ -1033,13 +1036,23 @@ void Controller::resetZone()
 
 void Controller::startup(const QString &action)
 {
+    // Saving or resetting the start here means no preset is the start any
+    // more, so the presets' Start badge goes too.
+    auto noPreset = [this](int value) {
+        if (m_values.value("startupPreset").toInt() == value) return;
+        m_values["startupPreset"] = value;
+        m_settings.setValue("settings/startupPreset", value);
+        emit valuesChanged();
+    };
     if (action == "use-current") {
+        noPreset(-2);
         call("startup", tr("the start position"), [](Camera &c) { return c.bootUseCurrent(); }, false);
         emit notice(tr("Start position saved"));
     } else if (action == "go") {
         leaveTracking();
         call("move", tr("the start position"), [](Camera &c) { return c.bootGo(); });
     } else if (action == "reset") {
+        noPreset(-1);
         call("startup", tr("the start position"), [](Camera &c) { return c.bootReset(); }, false);
     }
 }
