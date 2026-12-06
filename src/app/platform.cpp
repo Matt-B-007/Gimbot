@@ -6,6 +6,7 @@
 
 #include "controller.hpp"
 #include "crashlog.hpp"
+#include "directvideo.hpp"
 #include "logger.hpp"
 #include "redact.hpp"
 #include "trayicon.hpp"
@@ -492,6 +493,7 @@ QString Platform::diagnostics(bool includeSerial) const
     } else {
         out << QStringLiteral("Camera: not connected%1").arg(m_cam->usbAvailable() ? "" : " (no USB bus found)");
     }
+    out << QStringLiteral("Preview: %1").arg(m_previewMethod.isEmpty() ? QStringLiteral("off") : m_previewMethod);
     if (m_crashed) {
         const QString crash = CrashLog::latest();
         if (!crash.isEmpty()) out << QString() << QStringLiteral("Last crash:") << crash.left(4000).trimmed();
@@ -640,6 +642,13 @@ QCameraFormat Platform::previewFormat(const QCameraDevice &device, int targetHei
     const auto m = re.match(choice);
     if (m.hasMatch()) i = preview::find(list, m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).toInt());
     // …otherwise Auto.
+    // …or, for a rate only direct reading offers (it failed, or is off),
+    // that size at the rate Qt runs it at…
+    if (i < 0 && m.hasMatch()) {
+        for (const auto &r : preview::rows(list, {}))
+            if (r.width == m.captured(1).toInt() && r.height == m.captured(2).toInt())
+                i = preview::find(list, r.width, r.height, r.top);
+    }
     if (i < 0) i = preview::choose(list, targetHeight, 0);
     if (i < 0) return {};
     qInfo().noquote() << QStringLiteral("Preview format: %1x%2 at %3 fps%4%5")
@@ -672,6 +681,62 @@ static QVariantList choiceList(const std::vector<preview::Format> &formats, cons
         out << m;
     }
     return out;
+}
+
+static QString noteText(preview::Note note)
+{
+    switch (note) {
+    case preview::Note::Sharpest: return Platform::tr("sharpest");
+    case preview::Note::Smoothest: return Platform::tr("smoothest");
+    case preview::Note::Lighter: return Platform::tr("lighter on your computer");
+    case preview::Note::Lightest: return Platform::tr("lightest");
+    case preview::Note::None: break;
+    }
+    return {};
+}
+
+static QVariantList rowList(const std::vector<preview::Format> &formats, const std::vector<preview::SizeRates> &listed,
+                            const Platform *p)
+{
+    QVariantList out;
+    for (const auto &r : preview::rows(formats, listed)) {
+        QVariantList rates;
+        for (int fps : r.rates) rates << fps;
+        out << QVariantMap{
+            {"width", r.width},      {"height", r.height},       {"label", p->formatLabel(r.width, r.height, 0)},
+            {"shape", int(r.shape)}, {"note", noteText(r.note)}, {"top", r.top},
+            {"rates", rates}};
+    }
+    return out;
+}
+
+QVariantList Platform::previewRows(const QCameraDevice &device) const
+{
+    std::vector<preview::SizeRates> listed;
+    if (directVideoAvailable() && m_cam->values().value("directVideo", true).toBool()) {
+        for (const auto &m : directvideo::modes(QString::fromUtf8(device.id())))
+            listed.push_back({m.width, m.height, m.rates});
+    }
+    return rowList(formatsOf(device.videoFormats()), listed, this);
+}
+
+QVariantList Platform::simulatedPreviewRows() const
+{
+    const bool direct = m_cam->values().value("directVideo", true).toBool();
+    return rowList(preview::tiny2Formats(), direct ? preview::tiny2Rates() : std::vector<preview::SizeRates>{}, this);
+}
+
+bool Platform::directVideoAvailable() const
+{
+    return directvideo::available();
+}
+
+void Platform::setPreviewMethod(const QString &v)
+{
+    if (v == m_previewMethod) return;
+    m_previewMethod = v;
+    if (!v.isEmpty()) qInfo().noquote() << "Preview:" << v;
+    emit previewMethodChanged();
 }
 
 QVariantList Platform::previewChoices(const QCameraDevice &device) const

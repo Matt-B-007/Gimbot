@@ -4,7 +4,8 @@ import QtQuick.Layouts
 import Gimbot
 
 // A rounded surface with an optional title row, an optional "More" section
-// that expands in place, and an optional note that explains why controls are
+// that expands in place, optional folding (just the title and a one-line
+// summary until opened), and an optional note that explains why controls are
 // unavailable (with a button that fixes it). Corner brackets are kept for the
 // picture alone, where they mean "tracking".
 Rectangle {
@@ -24,6 +25,14 @@ Rectangle {
     property string moreKey: ""
     property string moreLabel: qsTr("More")
     readonly property bool expanded: moreKey.length > 0 && Cam.values[moreKey] === true
+
+    // Folding. openKey names the app setting that remembers it was opened;
+    // until then only the title and summary show. canFold: off where the
+    // card has the room to itself (a tab in a narrow window).
+    property string openKey: ""
+    property string summary: ""
+    property bool canFold: true
+    readonly property bool folded: canFold && openKey.length > 0 && Cam.values[openKey] !== true
 
     // Shown above the content when set, e.g. "The camera is asleep".
     property string note: ""
@@ -75,8 +84,8 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: root.subtitle.length > 0
-                    text: root.subtitle
+                    visible: root.folded ? root.summary.length > 0 : root.subtitle.length > 0
+                    text: root.folded ? root.summary : root.subtitle
                     color: Theme.textMuted
                     font.family: Theme.font
                     font.pixelSize: Theme.small + 1
@@ -85,10 +94,25 @@ Rectangle {
                 }
             }
             Row { id: extras; spacing: 8; Layout.alignment: Qt.AlignVCenter }
+            IconBtn { // open or fold
+                visible: root.canFold && root.openKey.length > 0
+                iconName: "chevron-down"
+                iconSize: 15
+                implicitWidth: 30
+                implicitHeight: 30
+                rotation: root.folded ? 0 : 180
+                tip: root.folded ? qsTr("Show %1").arg(root.title) : qsTr("Fold %1 to one line").arg(root.title)
+                Accessible.name: tip
+                onClicked: Cam.set(root.openKey, root.folded)
+            }
+        }
+        TapHandler { // the folded card opens with a click anywhere on it
+            enabled: root.folded
+            onTapped: Cam.set(root.openKey, true)
         }
 
         Rectangle { // why controls are unavailable
-            visible: root.note.length > 0
+            visible: root.note.length > 0 && !root.folded
             Layout.fillWidth: true
             implicitHeight: noteRow.implicitHeight + 16
             radius: Theme.radius
@@ -121,19 +145,20 @@ Rectangle {
         ColumnLayout {
             id: column
             Layout.fillWidth: true
+            visible: !root.folded
             spacing: 14
         }
 
         ColumnLayout {
             id: moreColumn
             Layout.fillWidth: true
-            visible: root.expanded
+            visible: root.expanded && !root.folded
             spacing: 14
         }
 
         AbstractButtonLike { // More / Less
             id: moreButton
-            visible: root.moreKey.length > 0
+            visible: root.moreKey.length > 0 && !root.folded
             Layout.fillWidth: true
             implicitHeight: 30
             corner: Theme.radiusSm

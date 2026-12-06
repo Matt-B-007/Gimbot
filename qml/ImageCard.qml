@@ -13,6 +13,9 @@ Card {
     moreKey: "moreImage"
     everyApp: true
     flashKey: "image"
+    openKey: "imageOpen"
+    summary: qsTr("Brightness %1 · %2 white balance · Mirror %3").arg(v.brightness).arg(wbNames[v.wbMode] || "")
+                 .arg(v.mirrored ? qsTr("on") : qsTr("off"))
     readonly property var v: Cam.values
     readonly property bool usable: Cam.connected && !v.asleep
     readonly property bool narrow: width < 380 // white balance becomes a drop-down

@@ -11,6 +11,12 @@
       aiming, zoom, presets, tracking areas, voice commands and every image
       setting, with a live preview. Not affiliated with OBSBOT or Remo Tech.
     </p>
+    <p>
+      The preview offers every size and frame rate the camera lists, a lock
+      against stray clicks during calls, presets with thumbnails, profiles,
+      a tray icon and system-wide shortcuts, and plain-language help when
+      something needs attention.
+    </p>
   </description>
   <developer id="io.github.matt_b_007">
     <name>Matt-B-007</name>
@@ -29,6 +35,7 @@
     <modalias>usb:v3564p*</modalias>
   </provides>
   <releases>
+    <release version="0.1.0-beta.21" date="2026-12-05" type="development"/>
     <release version="0.1.0-beta.20" date="2026-12-01" type="development"/>
     <release version="0.1.0-beta.19" date="2026-11-30" type="development"/>
     <release version="0.1.0-beta.18" date="2026-11-28" type="development"/>

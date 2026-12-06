@@ -39,7 +39,7 @@ Sheet {
             qsTr("The camera just tilted. Did the picture move <b>up</b>?"),
             qsTr("The camera just turned. Did the picture move <b>right</b>?"),
             root.flippedTilt || root.flippedPan
-                ? qsTr("Fixed. %1 now go the right way. You can change this later under Settings › Movement.")
+                ? qsTr("Fixed. %1 now go the right way. You can change this later under Settings › Camera › Movement and zoom.")
                     .arg(root.flippedTilt && root.flippedPan ? qsTr("Up/down and left/right") : root.flippedTilt ? qsTr("Up and down") : qsTr("Left and right"))
                 : qsTr("All good: the directions were already right.")
         ][root.step]

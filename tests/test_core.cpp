@@ -434,6 +434,28 @@ private slots:
         QCOMPARE(preview::choices({{1920, 1080, 30, true}})[0].note, preview::Note::None);
     }
 
+    // The quality menu's rows: one per size, with every rate the camera
+    // lists (1080p at 30 is the one people asked for).
+    void previewMenuRates()
+    {
+        const auto rows = preview::rows(preview::tiny2Formats(), preview::tiny2Rates());
+        QCOMPARE(int(rows.size()), 7);
+        QCOMPARE(rows[1].width, 1920);
+        QCOMPARE(rows[1].top, 60);
+        QCOMPARE(rows[1].rates, (std::vector<int>{60, 30, 25, 24, 20, 15}));
+        QCOMPARE(rows[0].rates, (std::vector<int>{30, 25, 24, 20, 15})); // 4K
+        QCOMPARE(rows[6].rates, (std::vector<int>{25, 24, 20, 15}));     // 640x480
+        QCOMPARE(rows[1].note, preview::Note::Smoothest);                // advice carried over
+        // Without the camera's own list (direct reading off): just Qt's top rate.
+        const auto plain = preview::rows(preview::tiny2Formats(), {});
+        QCOMPARE(int(plain.size()), 7);
+        for (const auto &r : plain) QCOMPARE(r.rates, (std::vector<int>{r.top}));
+        // Choppy rates aren't offered; a size Qt doesn't know isn't added.
+        const auto odd = preview::rows({{1280, 720, 30, false}}, {{1280, 720, {30, 15, 10, 5}}, {800, 600, {30}}});
+        QCOMPARE(int(odd.size()), 1);
+        QCOMPARE(odd[0].rates, (std::vector<int>{30, 15}));
+    }
+
     void versions()
     {
         QCOMPARE(Updater::compareVersions("1.2.0", "1.10.0"), -1);

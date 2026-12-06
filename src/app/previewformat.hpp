@@ -32,7 +32,8 @@ enum class Note : int { None = 0, Sharpest, Smoothest, Lighter, Lightest };
 // camera really offers. Several formats (raw, MJPEG) can share one entry.
 //
 // Linux reports one frame-rate range per size, and Qt always runs a size at
-// the top of its range, so each size appears once, at its fastest rate.
+// the top of its range, so through Qt each size appears once, at its fastest
+// rate. rows() adds the other rates.
 struct Choice {
     int width = 0, height = 0, fps = 0;
     int format = -1; // index of the best format for it (raw wins a tie)
@@ -46,6 +47,31 @@ Shape shapeOf(int width, int height);
 // anything else; sharpest first within a group, then fastest. Formats below
 // 15 fps are left out (too choppy to be worth offering).
 std::vector<Choice> choices(const std::vector<Format> &formats);
+
+// Every frame rate the camera itself lists for a size (read directly from
+// the device; Qt only reports the fastest).
+struct SizeRates {
+    int width = 0, height = 0;
+    std::vector<int> rates;
+};
+
+// One row of the quality menu: a size, with its frame rates as small buttons.
+// top is the rate Qt runs it at; the others need Gimbot to read the video
+// itself (directvideo.hpp).
+struct Row {
+    int width = 0, height = 0;
+    Shape shape = Shape::Other;
+    Note note = Note::None;
+    int top = 0;
+    std::vector<int> rates; // fastest first, all >= 15 fps, always including top
+};
+
+// The menu rows: Qt's sizes in choices() order, each with every rate the
+// camera lists for it. Without a list, each row has just its top rate.
+std::vector<Row> rows(const std::vector<Format> &formats, const std::vector<SizeRates> &listed);
+
+// The rates a Tiny 2 lists (from a real camera's v4l2-ctl --list-formats-ext).
+std::vector<SizeRates> tiny2Rates();
 
 // What a Tiny 2 offers through Qt, for the simulated camera's menu (taken from
 // a real camera's v4l2-ctl --list-formats-ext: each size at its top rate).

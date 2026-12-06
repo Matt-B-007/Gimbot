@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Tests for the parts of the desktop app that need Qt GUI: the theme's
 // contrast, the tray icon states and report redaction.
+#include "directvideo.hpp"
+#include "framedecode.hpp"
 #include "redact.hpp"
 #include "trayicon.hpp"
 
+#include <QBuffer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QImageWriter>
 #include <QMetaProperty>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QSignalSpy>
 #include <QtTest>
 
 #include <cmath>
@@ -128,6 +133,92 @@ private slots:
                                   .arg(out, trayicon::name(s), panel.lightness() > 128 ? "dark" : "light"));
             }
         }
+    }
+
+    // MJPEG frames from webcams often leave out the Huffman tables; Gimbot
+    // puts the standard ones back so the frame can be decoded.
+    void mjpegFrames()
+    {
+        QImage src(64, 48, QImage::Format_RGB32);
+        for (int y = 0; y < 48; ++y)
+            for (int x = 0; x < 64; ++x) src.setPixel(x, y, qRgb(x * 4, y * 5, 128));
+        QByteArray jpeg;
+        {
+            QBuffer b(&jpeg);
+            b.open(QIODevice::WriteOnly);
+            QImageWriter w(&b, "jpeg");
+            w.setQuality(90);
+            QVERIFY(w.write(src));
+        }
+        // Split it into segments up to the image data, and drop every DHT.
+        QByteArray stripped = jpeg.left(2), tables;
+        qsizetype i = 2;
+        while (i + 4 <= jpeg.size()) {
+            const auto m = uchar(jpeg[i + 1]);
+            if (m == 0xDA) break;
+            const int len = (uchar(jpeg[i + 2]) << 8) | uchar(jpeg[i + 3]);
+            if (m == 0xC4)
+                tables += jpeg.mid(i + 4, len - 2);
+            else
+                stripped += jpeg.mid(i, 2 + len);
+            i += 2 + len;
+        }
+        stripped += jpeg.mid(i);
+        QVERIFY(!tables.isEmpty());
+        // libjpeg wrote its standard tables: Gimbot's copy must be the same.
+        const QByteArray fixed = framedecode::withHuffmanTables(stripped);
+        QCOMPARE(fixed.mid(6, tables.size()), tables);
+        // A frame with tables is left alone; one without decodes once fixed.
+        QCOMPARE(framedecode::withHuffmanTables(jpeg), jpeg);
+        const QImage full = framedecode::decodeJpeg(stripped);
+        QCOMPARE(full.size(), QSize(64, 48));
+        QCOMPARE(full.format(), QImage::Format_RGB32);
+        QVERIFY(qAbs(qRed(full.pixel(40, 10)) - 160) < 12);
+        // Shrunk while decoding, for a small window.
+        QCOMPARE(framedecode::decodeJpeg(stripped, 2).size(), QSize(32, 24));
+        QCOMPARE(framedecode::scaleFor(2160, 700), 2);
+        QCOMPARE(framedecode::scaleFor(2160, 500), 4);
+        QCOMPARE(framedecode::scaleFor(1080, 1080), 1);
+        QCOMPARE(framedecode::scaleFor(1080, 0), 1);
+        // Damaged frames give nothing (and are skipped), never a crash.
+        (void)framedecode::decodeJpeg(
+            stripped.left(stripped.size() / 3)); // cut off: may be partly grey, must not crash
+        QVERIFY(framedecode::decodeJpeg(QByteArray("not a picture")).isNull());
+        QVERIFY(framedecode::decodeJpeg(QByteArray()).isNull());
+        QCOMPARE(framedecode::withHuffmanTables(QByteArray("\xff\xd8\xff", 3)), QByteArray("\xff\xd8\xff", 3));
+        QVERIFY(framedecode::yuyvLooksComplete(640 * 480 * 2, 640, 480));
+        QVERIFY(!framedecode::yuyvLooksComplete(640 * 480, 640, 480));
+    }
+
+    // Reading the video directly: without a camera, it must fail cleanly
+    // (so the preview falls back to Qt), and stop and restart without
+    // hanging. (Streaming itself needs a real camera: see
+    // docs/real-camera-checklist.md.)
+    void directVideoFailsCleanly()
+    {
+        DirectVideo v;
+        QSignalSpy failed(&v, &DirectVideo::failed);
+        v.setFrameWidth(1920);
+        v.setFrameHeight(1080);
+        v.setFps(30);
+        v.setDevice(QStringLiteral("/dev/video-that-does-not-exist"));
+        v.setActive(true);
+        QVERIFY(failed.wait(3000));
+        QVERIFY(!v.running());
+        if (directvideo::available())
+            QVERIFY(failed.first().first().toString().contains(QStringLiteral("couldn't open")));
+        // A file that isn't a camera.
+        failed.clear();
+        v.setDevice(QStringLiteral("/dev/null"));
+        QVERIFY(failed.wait(3000));
+        QVERIFY(!v.running());
+        // Turning it on and off quickly, and destroying it while on: no hang.
+        for (int i = 0; i < 20; ++i) {
+            v.setActive(i % 2 == 0);
+            QCoreApplication::processEvents();
+        }
+        QVERIFY(directvideo::modes(QStringLiteral("/dev/null")).empty());
+        QVERIFY(directvideo::modes(QStringLiteral("/nowhere")).empty());
     }
 
     void redaction_data()

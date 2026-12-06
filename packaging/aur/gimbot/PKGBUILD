@@ -5,9 +5,12 @@
 # is not redistributed here. Put libdev_v2.1.0_8.zip next to this PKGBUILD
 # before running makepkg. (If OBSBOT's terms turn out to allow
 # redistribution, this can become a normal download instead.)
+#
+# Stable channel: set to the coming 1.0. Publish it to the AUR only once the
+# v1.0.0 tag exists on GitHub; until then the beta package is the one to use.
 
 pkgname=gimbot
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 _sdk=libdev_v2.1.0_8
 pkgdesc="Unofficial control app for OBSBOT Tiny 2 cameras (tracking, gimbal, presets, image settings)"

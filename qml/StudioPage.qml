@@ -45,6 +45,8 @@ FocusScope {
         if (tab !== undefined) compactTab = tab
         if (key === "trackStyle" || key === "autoZoom") Cam.set("moreTracking", true)
         if (key === "zoomSpeed") Cam.set("moreAim", true)
+        if (key === "gimbalSpeed" || key === "zoomSpeed") Cam.set("aimOpen", true)
+        if (key === "image") Cam.set("imageOpen", true)
     }
 
     readonly property alias tourTargets: tourTargets
@@ -303,8 +305,9 @@ FocusScope {
                             Layout.fillWidth: true
                             onOpenTrackingSettings: root.openSection("tracking")
                         }
-                        AimCard { Layout.fillWidth: true; visible: !root.zoneEditing && (root.wide || root.compactTab === 1) }
-                        ImageCard { Layout.fillWidth: true; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
+                        // Folded until opened (only side by side: on a tab each has the room to itself).
+                        AimCard { Layout.fillWidth: true; canFold: root.wide; visible: !root.zoneEditing && (root.wide || root.compactTab === 1) }
+                        ImageCard { Layout.fillWidth: true; canFold: root.wide; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
                     }
                 }
             }

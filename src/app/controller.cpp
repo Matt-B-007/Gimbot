@@ -298,6 +298,10 @@ void Controller::defineSettings()
     def("aimLocked", Kind::App, false, {});       // the picture ignores double-click, drag and scroll
     def("pictureHintSeen", Kind::App, false, {}); // the picture's mouse hint, until used (again after an update)
     def("pauseExplained", Kind::App, false, {});  // the longer "paused" notice has been shown once
+    def("directVideo", Kind::App, true, {});      // read the video directly for the lower preview frame rates
+    def("aimOpen", Kind::App, false, {});         // the Studio's Aim card, folded until opened once
+    def("imageOpen", Kind::App, false, {});       // the Studio's Image card, likewise
+    def("foldSettled", Kind::App, false, {});     // existing installs keep their cards open (decided once)
 }
 
 // ---------------------------------------------------------------- plumbing

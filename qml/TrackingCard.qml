@@ -70,7 +70,7 @@ Card {
     ColumnLayout {
         spacing: 8
         Layout.fillWidth: true
-        Caption { text: qsTr("Field of view"); everyApp: true; tip: qsTr("Also in Settings › Image.") }
+        Caption { text: qsTr("Field of view"); everyApp: true; tip: qsTr("Also in Settings › Camera › Image.") }
         Segmented {
             Layout.fillWidth: true
             stretch: true

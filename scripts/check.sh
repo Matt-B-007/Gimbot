@@ -95,7 +95,7 @@ actionlint || fail "actionlint"
 step "Check web addresses (tests/check_urls.sh)"
 bash tests/check_urls.sh . || fail "unexpected web address"
 
-step "Check version numbers agree (CMakeLists.txt, CHANGELOG.md, metainfo, beta PKGBUILD)"
+step "Check version numbers agree (CMakeLists.txt, CHANGELOG.md, metainfo, PKGBUILDs)"
 version="$(sed -nE 's/^set\(GIMBOT_VERSION "([^"]+)".*/\1/p' CMakeLists.txt | head -n1)"
 project="$(sed -nE 's/^project\(gimbot VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 changelog="$(sed -nE 's/^## v?([^ ]+).*/\1/p' CHANGELOG.md | head -n1)"
@@ -108,6 +108,10 @@ echo "CMakeLists $version (project $project), CHANGELOG $changelog, metainfo $me
 if [[ "$version" == *-* ]]; then
     [[ "$pkgver" == "${version//[-.]/}" || "$pkgver" == "$(echo "$version" | sed -E 's/-//; s/\.([0-9]+)$/\1/')" ]] \
         || fail "packaging/aur/gimbot-beta/PKGBUILD pkgver ($pkgver) doesn't match $version"
+else
+    # A stable release: the stable AUR package must be for it.
+    stable="$(sed -nE 's/^pkgver=([^ ]+).*/\1/p' packaging/aur/gimbot/PKGBUILD)"
+    [[ "$stable" == "$version" ]] || fail "packaging/aur/gimbot/PKGBUILD pkgver ($stable) isn't $version"
 fi
 
 step "Licence headers (SPDX-License-Identifier: MIT in every source file)"

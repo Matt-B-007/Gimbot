@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 
 namespace preview {
 
@@ -110,6 +111,35 @@ std::vector<Format> tiny2Formats()
 {
     return {{1920, 1080, 60, true}, {3840, 2160, 30, true}, {1280, 720, 60, true}, {1280, 960, 60, true},
             {1920, 1440, 60, true}, {640, 360, 30, false},  {640, 480, 25, false}};
+}
+
+std::vector<Row> rows(const std::vector<Format> &formats, const std::vector<SizeRates> &listed)
+{
+    std::vector<Row> out;
+    for (const auto &c : choices(formats)) { // fastest first within a size, so the first is the top
+        auto it = std::find_if(out.begin(), out.end(),
+                               [&](const Row &r) { return r.width == c.width && r.height == c.height; });
+        if (it == out.end())
+            out.push_back({c.width, c.height, c.shape, c.note, c.fps, {c.fps}});
+        else
+            it->rates.push_back(c.fps);
+    }
+    for (auto &r : out) {
+        for (const auto &l : listed)
+            if (l.width == r.width && l.height == r.height)
+                for (int fps : l.rates)
+                    if (fps >= 15) r.rates.push_back(fps);
+        std::sort(r.rates.begin(), r.rates.end(), std::greater<int>());
+        r.rates.erase(std::unique(r.rates.begin(), r.rates.end()), r.rates.end());
+    }
+    return out;
+}
+
+std::vector<SizeRates> tiny2Rates()
+{
+    const std::vector<int> upTo60 = {60, 30, 25, 24, 20, 15}, upTo30 = {30, 25, 24, 20, 15};
+    return {{1920, 1080, upTo60}, {3840, 2160, upTo30}, {1280, 720, upTo60},         {1280, 960, upTo60},
+            {1920, 1440, upTo60}, {640, 360, upTo30},   {640, 480, {25, 24, 20, 15}}};
 }
 
 int find(const std::vector<Format> &formats, int width, int height, int fps)

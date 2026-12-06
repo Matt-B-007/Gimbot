@@ -30,6 +30,12 @@ ApplicationWindow {
             Cam.set("pictureHintSeen", false) // the picture's mouse hint, once more
         }
         if (last !== Platform.version) Cam.set("lastRunVersion", Platform.version)
+        // The Aim and Image cards start folded for new users; people who
+        // already use Gimbot keep them open (decided once).
+        if (!Cam.values.foldSettled && !screenshotMode) {
+            if (last) { Cam.set("aimOpen", true); Cam.set("imageOpen", true) }
+            Cam.set("foldSettled", true)
+        }
     }
 
     // "Also on the Studio page": open the page, bring the setting into view,
@@ -77,12 +83,14 @@ ApplicationWindow {
         window.page = "studio"
         studio.zoneEditing = false
         studio.compactTab = 0
+        Cam.set("aimOpen", true) // the tour shows what's inside
+        Cam.set("imageOpen", true)
         tour.open()
     }
 
     // Used by --screenshots to visit each screen.
     function showScreen(name) {
-        commandPalette.close(); report.close(); about.close(); shortcutsDialog.close(); tour.close(); directionCheck.close(); uninstallDialog.close()
+        commandPalette.close(); report.close(); about.close(); shortcutsDialog.close(); tour.close(); firstRun.close(); directionCheck.close(); uninstallDialog.close()
         if (name !== "updating" && name !== "updated") updateDialog.close()
         Cam.set("theme", name.endsWith("-dark") ? 1 : name.endsWith("-light") ? 2 : 0) // same result every run
         if (name.endsWith("-dark")) name = name.replace("-dark", "")
@@ -101,6 +109,7 @@ ApplicationWindow {
         if (name === "updating") Updater.install()
         if (name === "update-error") { Updater.simulateCheckError(); window.openSettings("app") }
         if (name === "tour") { tour.open(); tour.step = 1 }
+        if (name === "firstrun") firstRun.open()
         if (name === "directions") directionCheck.open()
         if (name === "uninstall") uninstallDialog.open()
         if (name === "shortcuts") shortcutsDialog.open()
@@ -114,6 +123,9 @@ ApplicationWindow {
         Cam.set("asleep", name === "asleep")
         Cam.set("previewEnabled", name !== "previewoff")
         studio.previewError = name === "busy" ? "busy" : ""
+        // Cards open, except "studio": what a new user sees first.
+        Cam.set("aimOpen", name !== "studio")
+        Cam.set("imageOpen", name !== "studio")
         window.width = 1320; window.height = 880
         if (name === "small") { window.width = 820; window.height = 1400 }
         if (name === "small-aim") { window.width = 820; window.height = 1400; studio.compactTab = 1 } else studio.compactTab = 0
@@ -147,8 +159,8 @@ ApplicationWindow {
         function onNotice(message) { window.toast(message, "info") }
         function onUndoAvailable(message) { toasts.show(message, "info", qsTr("Undo"), () => Cam.undo()) }
         function onConnectedChanged() {
-            // The tour the first time a camera is connected.
-            if (Cam.connected && !Cam.values.tourDone && !window.screenshotMode) Qt.callLater(window.startTour)
+            // The first-run question the first time a camera is connected.
+            if (Cam.connected && !Cam.values.tourDone && !window.screenshotMode) Qt.callLater(window.startFirstRun)
         }
     }
     Connections {
@@ -157,10 +169,19 @@ ApplicationWindow {
         function onError(message) { window.toast(message, "error") }
     }
     property bool screenshotMode: false
-    Timer { // first run: the tour, once a camera is there
+    Timer { // first run: one question, once a camera is there
         interval: 1200
         running: true
-        onTriggered: if (Cam.connected && !Cam.values.tourDone && !window.screenshotMode) window.startTour()
+        onTriggered: if (Cam.connected && !Cam.values.tourDone && !window.screenshotMode) window.startFirstRun()
+    }
+    function startFirstRun() {
+        if (firstRun.opened || tour.opened) return
+        window.page = "studio"
+        firstRun.open()
+    }
+    FirstRun {
+        id: firstRun
+        onSaveFirstPreset: studio.savePreset()
     }
 
     // ---------------------------------------------------------------- pages

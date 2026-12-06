@@ -14,7 +14,7 @@ import Gimbot
 Rectangle {
     id: root
     property bool windowVisible: true
-    readonly property bool videoRunning: qcam.active && error.length === 0 && device !== null
+    readonly property bool videoRunning: (qcam.active && error.length === 0 && device !== null) || direct.running
     property string error: ""
     signal openArea() // from the "Tracking area on" notice
     property real aimX: -1
@@ -28,8 +28,9 @@ Rectangle {
     readonly property bool locked: Cam.values.aimLocked === true
     function showLockedHint() { lockedHint.opacity = 1; lockedHintTimer.restart() }
     property bool zoneEditing: false // the zone is drawn on the picture to edit
-    readonly property size videoSize: videoRunning ? qcam.cameraFormat.resolution : Qt.size(0, 0)
-    readonly property real videoFps: videoRunning ? qcam.cameraFormat.maxFrameRate : 0
+    readonly property size videoSize: direct.running ? direct.size : videoRunning ? qcam.cameraFormat.resolution : Qt.size(0, 0)
+    readonly property real videoFps: direct.running ? direct.actualFps : videoRunning ? qcam.cameraFormat.maxFrameRate : 0
+    readonly property bool wantVideo: root.device !== null && Cam.values.previewEnabled && !Cam.values.asleep && root.windowVisible
 
     // Pick the format: the user's resolution and frame rate if they chose one
     // the camera offers, otherwise the sharpest smooth one for the preview's
@@ -37,10 +38,38 @@ Rectangle {
     // every pixel.
     readonly property string choice: Cam.values.previewChoice || ""
     readonly property bool autoQuality: choice.length === 0
-    // What the camera really offers, for the menu.
-    // (The simulated camera has no video, so it shows what a Tiny 2 offers.)
-    readonly property var formatChoices: root.device !== null ? Platform.previewChoices(root.device)
-                                        : Cam.simulated ? Platform.simulatedPreviewChoices() : []
+    // What the camera really offers, for the menu: one row per size with
+    // every frame rate it lists. (The simulated camera has no video, so it
+    // shows what a Tiny 2 offers.)
+    readonly property var formatRows: {
+        void Cam.values.directVideo // read again when direct reading is turned on or off
+        return root.device !== null ? Platform.previewRows(root.device) : Cam.simulated ? Platform.simulatedPreviewRows() : []
+    }
+    // Every rate in the menu, fastest first: one column each.
+    readonly property var rateColumns: {
+        const all = []
+        for (const r of root.formatRows)
+            for (const fps of r.rates)
+                if (all.indexOf(fps) < 0) all.push(fps)
+        return all.sort((a, b) => b - a)
+    }
+    // The chosen size and rate ("1920x1080@30"), and its row.
+    readonly property var picked: {
+        const m = /^(\d+)x(\d+)@(\d+)$/.exec(root.choice)
+        return m ? { w: Number(m[1]), h: Number(m[2]), fps: Number(m[3]) } : null
+    }
+    readonly property var pickedRow: {
+        if (root.picked === null) return null
+        for (const r of root.formatRows)
+            if (r.width === root.picked.w && r.height === root.picked.h) return r
+        return null
+    }
+    // A rate Qt can't ask for (anything but a size's top rate): Gimbot reads
+    // the video itself. If that fails, Qt shows the size at its top rate.
+    property string directFailedFor: ""
+    readonly property bool useDirect: Platform.directVideoAvailable && Cam.values.directVideo !== false && root.device !== null
+        && root.pickedRow !== null && root.picked.fps !== root.pickedRow.top
+        && root.pickedRow.rates.indexOf(root.picked.fps) >= 0 && root.directFailedFor !== root.choice
     // The menu: Auto, then a heading before each shape's group, then a note.
     readonly property var menuRows: {
         const rows = [{ kind: "heading", key: "top", label: qsTr("This window only"), note: "" },
@@ -48,19 +77,26 @@ Rectangle {
                      note: root.autoQuality && root.currentLabel.length > 0 ? qsTr("now %1").arg(root.currentLabel) : qsTr("sharpest for this window") }]
         const headings = [qsTr("Widescreen 16:9"), qsTr("4:3 · black bars at the sides"), qsTr("Other sizes")]
         let shape = -1
-        for (const c of formatChoices) {
-            if (c.shape !== shape) { shape = c.shape; rows.push({ kind: "heading", key: "h" + shape, label: headings[shape] || "", note: "" }) }
-            rows.push({ kind: "choice", key: c.key, label: c.label, note: c.note })
+        for (const r of formatRows) {
+            if (r.shape !== shape) { shape = r.shape; rows.push({ kind: "heading", key: "h" + shape, label: headings[shape] || "", note: "" }) }
+            rows.push({ kind: "rates", key: r.width + "x" + r.height, label: r.label, note: r.note, rates: r.rates, width: r.width, height: r.height })
         }
-        rows.push({ kind: "footnote", key: "f", label: formatChoices.length === 0 ? qsTr("More choices appear when the camera's video is available")
-                                                                                 : qsTr("Zoom, OBS and other apps choose their own."), note: "" })
+        if (root.directFailedFor.length > 0 && root.directFailedFor === root.choice && root.picked !== null && root.pickedRow !== null)
+            rows.push({ kind: "footnote", key: "failed", label: qsTr("%1 fps didn't work here, so it's showing %2 fps").arg(root.picked.fps).arg(root.pickedRow.top), note: "" })
+        rows.push({ kind: "footnote", key: "f", label: formatRows.length === 0 ? qsTr("More choices appear when the camera's video is available")
+                                                                              : qsTr("Zoom, OBS and other apps choose their own."), note: "" })
         return rows
     }
+    // For About and bug reports (not translated: it goes in the log).
+    readonly property string methodText: !videoRunning || currentLabel.length === 0 ? ""
+        : direct.running ? "direct, " + currentLabel.replace(" · ", " ") + " " + direct.pixelFormat
+        : "Qt, " + currentLabel.replace(" · ", " ")
+    onMethodTextChanged: Platform.previewMethod = methodText
     readonly property string currentLabel: videoRunning && videoSize.width > 0
         ? Platform.formatLabel(videoSize.width, videoSize.height, Math.round(videoFps)) : ""
     readonly property int targetHeight: Math.round(height * Screen.devicePixelRatio)
     onTargetHeightChanged: formatTimer.restart()
-    onDeviceChanged: formatTimer.restart()
+    onDeviceChanged: { directFailedFor = ""; formatTimer.restart() }
     Connections {
         target: Cam
         function onValuesChanged() { if (root.choice !== root.appliedFor) formatTimer.restart() }
@@ -68,7 +104,7 @@ Rectangle {
     property var appliedDevice: null
     property string appliedFor: "-" // the choice last applied ("-": none yet)
     function chooseFormat() {
-        if (root.device === null) return
+        if (root.device === null || root.useDirect) return
         const f = Platform.previewFormat(root.device, root.targetHeight, root.choice)
         if (f.resolution.width <= 0) return
         const cur = qcam.cameraFormat
@@ -94,7 +130,8 @@ Rectangle {
     function retry() {
         root.error = ""
         qcam.active = false
-        qcam.active = Qt.binding(() => root.device !== null && Cam.values.previewEnabled && !Cam.values.asleep && root.windowVisible)
+        root.directFailedFor = ""
+        qcam.active = Qt.binding(() => root.wantVideo && !root.useDirect)
     }
 
     function grabThumbnail(path, callback) {
@@ -114,7 +151,7 @@ Rectangle {
         camera: Camera {
             id: qcam
             cameraDevice: root.device !== null ? root.device : devices.defaultVideoInput
-            active: root.device !== null && Cam.values.previewEnabled && !Cam.values.asleep && root.windowVisible
+            active: root.wantVideo && !root.useDirect
             onErrorOccurred: (code, message) => {
                 root.error = message.length > 0 ? message : qsTr("The camera couldn't start")
                 console.warn("Preview error:", message)
@@ -122,6 +159,26 @@ Rectangle {
             onActiveChanged: if (active) root.error = ""
         }
         videoOutput: output
+    }
+
+    // The lower frame rates: Gimbot reads the camera itself (directvideo.hpp)
+    // into the same picture.
+    DirectVideo {
+        id: direct
+        device: root.device !== null ? Platform.devicePath(root.device) : ""
+        frameWidth: root.useDirect ? root.picked.w : 0
+        frameHeight: root.useDirect ? root.picked.h : 0
+        fps: root.useDirect ? root.picked.fps : 0
+        targetHeight: root.targetHeight
+        active: root.useDirect && root.wantVideo
+        videoSink: output.videoSink
+        onFailed: (message) => {
+            if (!root.useDirect) return
+            const failedFps = root.picked.fps, top = root.pickedRow.top
+            root.directFailedFor = root.choice
+            Platform.notice(qsTr("The camera couldn't show %1 fps here, so the preview is at %2 fps").arg(failedFps).arg(top))
+            formatTimer.restart()
+        }
     }
 
     VideoOutput {
@@ -470,7 +527,8 @@ Rectangle {
                         spacing: 6
                         Text {
                             id: qText
-                            text: root.currentLabel.length === 0 ? qsTr("Auto")
+                            // What's running; before the picture starts, what was chosen.
+                            text: root.currentLabel.length === 0 ? (root.picked !== null ? Platform.formatLabel(root.picked.w, root.picked.h, root.picked.fps) : qsTr("Auto"))
                                 : root.autoQuality ? qsTr("Auto · %1").arg(root.currentLabel) : root.currentLabel
                             color: "#e8edf4"
                             font.family: Theme.font
@@ -534,21 +592,27 @@ Rectangle {
 
     StyledMenu {
         id: qualityMenu
-        // Auto first, then each size the camera offers (at its fastest
-        // rate), grouped 16:9, then 4:3.
+        // Auto first, then each size the camera offers with its frame
+        // rates as buttons, grouped 16:9, then 4:3.
         Instantiator {
             model: root.menuRows
             delegate: MenuEntry {
                 required property var modelData
                 readonly property bool isChoice: modelData.kind === "choice"
+                readonly property bool isRates: modelData.kind === "rates"
                 kind: modelData.kind
                 text: modelData.label
                 note: modelData.note
                 showCheck: true
-                selected: isChoice && root.choice === modelData.key
-                labelWidth: 150
-                enabled: isChoice
+                rates: isRates ? modelData.rates : []
+                columns: isRates ? root.rateColumns : []
+                // The rate in use in this row, if the choice is this size.
+                selectedRate: isRates && root.picked !== null && root.picked.w === modelData.width && root.picked.h === modelData.height ? root.picked.fps : 0
+                selected: isChoice ? root.choice === modelData.key : isRates && selectedRate > 0
+                labelWidth: isRates ? 84 : 150
+                enabled: isChoice || isRates
                 onTriggered: if (isChoice) Cam.set("previewChoice", modelData.key)
+                onRateChosen: (fps) => Cam.set("previewChoice", modelData.width + "x" + modelData.height + "@" + fps)
             }
             onObjectAdded: (index, object) => qualityMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => qualityMenu.removeItem(object)

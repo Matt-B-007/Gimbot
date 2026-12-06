@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(gimbot VERSION 0.1.0 LANGUAGES CXX)
 # The full version, including any pre-release part. project() only accepts
 # numbers, so this is what the app, the installer and the package use.
-set(GIMBOT_VERSION "0.1.0-beta.20")
+set(GIMBOT_VERSION "0.1.0-beta.21")
 if(NOT GIMBOT_VERSION MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
     message(FATAL_ERROR "GIMBOT_VERSION (${GIMBOT_VERSION}) must start with the project version (${PROJECT_VERSION})")
 endif()
@@ -195,7 +195,9 @@ if(BUILD_GUI)
         src/app/previewformat.cpp src/app/previewformat.hpp
         src/app/settingsstore.cpp src/app/settingsstore.hpp
         src/app/crashlog.cpp src/app/crashlog.hpp
-        src/app/selftest.cpp src/app/selftest.hpp)
+        src/app/selftest.cpp src/app/selftest.hpp
+        src/app/directvideo.cpp src/app/directvideo.hpp
+        src/app/framedecode.cpp src/app/framedecode.hpp)
 
     set_source_files_properties(qml/Theme.qml qml/Highlight.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     # Place every QML file and asset at the module's root (not under qml/),
@@ -220,7 +222,7 @@ if(BUILD_GUI)
             qml/NavRail.qml qml/SleepPicturePicker.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
             qml/SliderRow.qml qml/Select.qml qml/Card.qml qml/SettingRow.qml qml/Field.qml
             qml/Kbd.qml qml/StyledMenu.qml qml/AbstractButtonLike.qml
-            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Highlight.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/Tour.qml
+            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Highlight.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/FirstRun.qml qml/Tour.qml
             qml/DirectionCheck.qml qml/UninstallDialog.qml qml/ShortcutsDialog.qml
         RESOURCES
             qml/icons/gimbot.svg
@@ -281,10 +283,11 @@ if(BUILD_TESTING)
         set_tests_properties(gimbot_controller_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
         # Theme contrast, tray icon states and report redaction.
-        add_executable(gimbot_ui_tests tests/test_ui.cpp src/app/trayicon.cpp src/app/redact.cpp)
+        add_executable(gimbot_ui_tests tests/test_ui.cpp src/app/trayicon.cpp src/app/redact.cpp src/app/framedecode.cpp
+            src/app/directvideo.cpp src/app/directvideo.hpp)
         target_include_directories(gimbot_ui_tests PRIVATE src/app)
         target_compile_definitions(gimbot_ui_tests PRIVATE GIMBOT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-        target_link_libraries(gimbot_ui_tests PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+        target_link_libraries(gimbot_ui_tests PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Multimedia Qt6::Test)
         set_target_properties(gimbot_ui_tests PROPERTIES AUTOMOC ON)
         target_compile_options(gimbot_ui_tests PRIVATE ${GIMBOT_WARNINGS})
         add_test(NAME gimbot_ui_tests COMMAND gimbot_ui_tests)

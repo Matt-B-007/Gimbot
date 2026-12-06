@@ -3,6 +3,32 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.21 (2026-12-05)
+Everything planned for 1.0, so it can all be tested together. After this,
+fixes only. A checklist for testing with a real camera is in
+`docs/real-camera-checklist.md`.
+- **Every frame rate the camera offers.** The quality menu has one row per
+  size with its frame rates as buttons, so 1080p can run at 60, 30, 25, 24,
+  20 or 15 fps. For rates Qt can't ask for, Gimbot reads the video from the
+  camera itself; Auto and each size's top rate still go through Qt. If
+  reading it directly fails, the preview falls back to that size's top rate
+  and says so. It can be turned off in Settings › Gimbot (Lower preview
+  frame rates). Help › About and bug reports say which way the picture is
+  coming in.
+- **A calmer Studio page.** The Aim and Image cards start folded to one line
+  ("Pan 0.0° · Tilt 0.0° · Zoom 1.0×") until you open them; Gimbot remembers.
+  If you already use Gimbot, yours stay open.
+- **Settings in four groups:** Camera (image, movement and zoom, when it
+  turns on), Tracking (follow, gestures, microphone and voice, tracking
+  area), Sleep, and Gimbot (profiles, app and updates, SDK, about this
+  camera, reset). The side list shows each group with its sections.
+- **A shorter first run:** one question, "What will you mostly use it for?"
+  (video calls, streaming or recording, teaching or desk demos), sets the
+  tracking to match and offers to save your first preset. The tour is in
+  Help.
+- **Stable AUR package** `gimbot`, ready for 1.0 (publish it once the
+  v1.0.0 tag exists); check.sh now checks its version for stable releases.
+
 ## 0.1.0-beta.20 (2026-12-01)
 Easier to learn: the changes a UX review asked for.
 - **Clearer names.** Glide is now **Preset speed**, Top speed is

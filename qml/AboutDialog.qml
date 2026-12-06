@@ -64,6 +64,14 @@ Sheet {
                 }
             }
         }
+        Text { // how the preview gets its video: a plain line, as it changes while open
+            Layout.fillWidth: true
+            text: qsTr("Preview video: %1").arg(Platform.previewMethod.length > 0 ? Platform.previewMethod : qsTr("off"))
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: Theme.small + 1
+            elide: Text.ElideRight
+        }
         Text {
             Layout.fillWidth: true
             Layout.topMargin: 8

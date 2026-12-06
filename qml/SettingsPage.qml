@@ -42,24 +42,36 @@ Rectangle {
         }
     }
 
+    // The side menu: four groups, each with its sections under it (a group
+    // with one section shows just the group).
     readonly property var navItems: [
-        { id: "camera", label: qsTr("Camera"), icon: "camera" },
-        { id: "tracking", label: qsTr("Tracking"), icon: "area" },
-        { id: "image", label: qsTr("Image"), icon: "sun" },
-        { id: "voice", label: qsTr("Microphone and voice"), icon: "mic" },
-        { id: "gestures", label: qsTr("Gestures"), icon: "hand" },
-        { id: "startup", label: qsTr("Startup and sleep"), icon: "power" },
-        { id: "app", label: qsTr("App and updates"), icon: "sliders" }
+        { id: "camera", label: qsTr("Camera"), icon: "camera", group: true },
+        { id: "image", label: qsTr("Image"), group: false },
+        { id: "motion", label: qsTr("Movement and zoom"), group: false },
+        { id: "startup", label: qsTr("When it turns on"), group: false },
+        { id: "tracking", label: qsTr("Tracking"), icon: "area", group: true },
+        { id: "tracking", label: qsTr("Follow"), group: false },
+        { id: "gestures", label: qsTr("Gestures"), group: false },
+        { id: "voice", label: qsTr("Microphone and voice"), group: false },
+        { id: "area", label: qsTr("Tracking area"), group: false },
+        { id: "sleep", label: qsTr("Sleep"), icon: "moon", group: true },
+        { id: "app", label: qsTr("Gimbot"), icon: "sliders", group: true },
+        { id: "profiles", label: qsTr("Profiles"), group: false },
+        { id: "app", label: qsTr("App and updates"), group: false },
+        { id: "sdk", label: qsTr("OBSBOT SDK"), group: false },
+        { id: "device", label: qsTr("About this camera"), group: false },
+        { id: "reset", label: qsTr("Reset and remove"), group: false }
     ]
-    // Which section is in view, for highlighting the side menu.
-    readonly property string currentSection: {
-        let current = "camera"
+    // Which section is in view, and its group, for highlighting the side menu.
+    readonly property var current: {
+        let section = "image", group = "camera"
         for (let i = 0; i < sections.children.length; ++i) {
             const s = sections.children[i]
-            if (s.sectionId && s.y - 40 <= flick.contentY) current = s.navGroup
+            if (s.sectionId && s.y - 40 <= flick.contentY) { section = s.sectionId; group = s.navGroup }
         }
-        return current
+        return { section: section, group: group }
     }
+    readonly property string currentSection: current.group
 
     ColumnLayout {
         anchors.fill: parent
@@ -89,7 +101,8 @@ Rectangle {
                 Layout.fillHeight: true
                 Layout.topMargin: 16
                 Layout.leftMargin: 16
-                spacing: 2
+                spacing: 1
+                clip: true
                 model: root.navItems
                 Rectangle { // the sidebar surface
                     parent: nav
@@ -100,31 +113,42 @@ Rectangle {
                     radius: Theme.radius
                     color: Theme.sidebar
                 }
-                interactive: false
+                interactive: contentHeight > height // scrolls only in a short window
                 delegate: AbstractButtonLike {
                     id: navItem
                     required property var modelData
+                    readonly property bool isGroup: modelData.group === true
+                    readonly property bool inGroup: root.current.group === modelData.id
                     width: nav.width - 16
-                    implicitHeight: 40
-                    selected: root.currentSection === modelData.id
+                    implicitHeight: isGroup ? 38 : 30
+                    // A section is highlighted when in view; a group when it's
+                    // a single section (Sleep) and in view.
+                    selected: isGroup ? (inGroup && modelData.id === "sleep") : root.current.section === modelData.id
+                    Accessible.name: isGroup ? qsTr("%1 settings").arg(modelData.label) : modelData.label
                     background: Rectangle {
                         radius: Theme.radiusSm + 2
                         color: navItem.selected ? Theme.selFill : navItem.hovered ? Theme.hover : "transparent"
                         border.width: navItem.visualFocus ? 2 : navItem.selected ? 1 : 0
                         border.color: navItem.visualFocus ? Theme.accent : Theme.selEdge
                     }
-                    onClicked: root.scrollTo(modelData.id, true)
+                    onClicked: root.scrollTo(modelData.id, isGroup)
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
+                        anchors.leftMargin: navItem.isGroup ? 12 : 38 // sections line up under the group's name
                         spacing: 10
-                        Icon { name: navItem.modelData.icon; size: 16; color: navItem.selected ? Theme.selText : Theme.textMuted }
+                        Icon {
+                            visible: navItem.isGroup
+                            name: navItem.isGroup ? navItem.modelData.icon : "check"
+                            size: 16
+                            color: navItem.selected || navItem.inGroup ? Theme.selText : Theme.textMuted
+                        }
                         Text {
                             text: navItem.modelData.label
-                            color: navItem.selected ? Theme.selText : Theme.textMuted
+                            color: navItem.selected ? Theme.selText : navItem.isGroup ? (navItem.inGroup ? Theme.text : Theme.textMuted) : Theme.textMuted
                             font.family: Theme.font
-                            font.pixelSize: Theme.fontSize
-                            font.weight: navItem.selected ? Font.DemiBold : Font.Normal
+                            font.pixelSize: navItem.isGroup ? Theme.fontSize : Theme.fontSize - 1
+                            font.weight: navItem.isGroup || navItem.selected ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
@@ -148,255 +172,11 @@ Rectangle {
                     width: Math.min(flick.width - 48, 860)
                     spacing: 20
 
-                    // ------------------------------------------------ device
-                    Section {
-                        sectionId: "device"
-                        navGroup: "camera"
-                        title: qsTr("About this camera")
-                        // Facts about the camera, one per row. (Not a Repeater in a
-                        // GridLayout with wrapping text: on Qt 6.4 that re-entered its
-                        // own layout pass when the window narrowed, and crashed.)
-                        Fact { label: qsTr("Model"); value: root.connected ? Cam.model : "—" }
-                        Fact { label: qsTr("Serial number"); value: root.connected ? Cam.serial : "—" }
-                        Fact {
-                            label: qsTr("Firmware")
-                            value: root.connected ? Cam.firmware : "—"
-                            description: qsTr("Firmware updates need OBSBOT Center on Windows or macOS: the SDK can't update firmware.")
-                        }
-                        Fact { label: qsTr("Gimbot"); value: Platform.version }
-                        // The camera's status light: shown, not set (the SDK can read
-                        // its level but has no way to change it).
-                        SettingRow {
-                            label: qsTr("Status light")
-                            description: qsTr("Its brightness, Off or 1 to 3. The OBSBOT SDK can read it but not change it: set it in OBSBOT Center on Windows or macOS.")
-                            divider: false
-                            Text {
-                                text: !root.connected || root.v.ledLevel < 0 ? "—" : root.v.ledLevel === 0 ? qsTr("Off") : qsTr("Level %1 of 3").arg(root.v.ledLevel)
-                                color: Theme.textMuted
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontSize
-                            }
-                        }
-                    }
-
-                    // ------------------------------------------------ sdk
-                    Section {
-                        sectionId: "sdk"
-                        navGroup: "camera"
-                        title: qsTr("OBSBOT SDK")
-                        help: qsTr("The camera maker's library that Gimbot is built with. Gimbot keeps a copy so updates can rebuild without your Downloads folder.")
-                        SettingRow {
-                            id: sdkRow
-                            readonly property string saved: Platform.savedSdk
-                            readonly property string savedVersion: saved.replace(/^libdev_?v?/, "").replace(/\.zip$/, "")
-                            readonly property bool newer: saved.length > 0 && savedVersion !== Platform.sdkVersion
-                            label: qsTr("Built with version %1").arg(Platform.sdkVersion)
-                            divider: false
-                            showDescription: true
-                            description: saved.length > 0
-                                ? (newer ? qsTr("Saved: %1 (newer than this build). Rebuild Gimbot to use it.").arg(saved)
-                                         : qsTr("Saved in Gimbot's folder: %1. You can delete it from Downloads.").arg(saved))
-                                : qsTr("No SDK saved in Gimbot's folder yet. Add it so updates work without your Downloads folder.")
-                            Btn { text: qsTr("Open folder"); iconName: "folder"; variant: "ghost"; compact: true; onClicked: Platform.openSdkFolder() }
-                            Btn { text: qsTr("Add SDK…"); iconName: "plus"; compact: true; onClicked: sdkDialog.open() }
-                            Btn {
-                                visible: sdkRow.newer && Updater.canInstall
-                                text: qsTr("Rebuild")
-                                iconName: "refresh"
-                                variant: "primary"
-                                compact: true
-                                onClicked: { Updater.rebuild(); root.openUpdate() }
-                            }
-                        }
-                    }
-
-                    // ------------------------------------------------ movement
-                    Section {
-                        sectionId: "motion"
-                        navGroup: "camera"
-                        title: qsTr("Movement and zoom")
-                        ZoomSpeedRow { Layout.fillWidth: true; alsoKey: "zoomSpeed" }
-                        SliderRow {
-                            Layout.fillWidth: true
-                            label: qsTr("Steering speed")
-                            alsoKey: "gimbalSpeed"
-                            tip: qsTr("The aim pad, the arrow keys and dragging the picture. Arrow keys reach it in under half a second and ease to a stop.")
-                            from: 10; to: 120; stepSize: 5
-                            value: root.v.gimbalSpeed
-                            valueText: qsTr("%1°/s · edge to edge in %2 s").arg(root.v.gimbalSpeed).arg(Math.round(240 / Math.max(1, root.v.gimbalSpeed) * 10) / 10)
-                            onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
-                        }
-                        SettingRow {
-                            label: qsTr("Preset speed")
-                            alsoKey: "smoothness"
-                            description: qsTr("How fast presets, double-click aiming and Recenter move the camera. When you steer it yourself, Steering speed applies instead.")
-                            GlideSelect { implicitWidth: 200; enabled: root.connected }
-                        }
-                        SettingRow {
-                            label: qsTr("Camera mounted upside down")
-                            description: qsTr("Tells the camera to reverse its turning direction")
-                            Toggle { checked: root.v.yawReverse; onToggled: Cam.set("yawReverse", checked) }
-                        }
-
-                        Label2 { text: qsTr("Advanced"); Layout.topMargin: 8 }
-                        SettingRow {
-                            label: qsTr("Check movement directions")
-                            description: qsTr("Up should move the camera up and Right should move it right. If they don't, this fixes it in two steps.")
-                            Btn { text: qsTr("Check…"); iconName: "move"; compact: true; enabled: root.connected; onClicked: root.openDirectionCheck() }
-                        }
-                        SettingRow {
-                            label: qsTr("Flip left and right")
-                            description: qsTr("For every control: arrow keys, the aim pad, double-click aiming and dragging. Normally off.")
-                            Toggle { checked: root.v.invertPan; onToggled: Cam.set("invertPan", checked) }
-                        }
-                        SettingRow {
-                            label: qsTr("Flip up and down")
-                            description: qsTr("For every control. Normally off.")
-                            divider: false
-                            Toggle { checked: root.v.invertTilt; onToggled: Cam.set("invertTilt", checked) }
-                        }
-                    }
-
-                    // ================================================ TRACKING
-                    // ------------------------------------------------ tracking
-                    Section {
-                        sectionId: "tracking"
-                        title: qsTr("Tracking")
-                        help: qsTr("How the camera behaves while it follows you.")
-                        SettingRow {
-                            label: qsTr("Follow style")
-                            description: qsTr("How the camera keeps you in the picture")
-                            showDescription: true
-                            alsoKey: "trackStyle"
-                            Segmented {
-                                options: [qsTr("Balanced"), qsTr("Room above head"), qsTr("Quick")]
-                                tips: [qsTr("Keeps you near the middle, with even space around you"),
-                                       qsTr("Leaves more space above your head, for standing or tall shots"),
-                                       qsTr("Reacts faster, for when you move around a lot")]
-                                accessibleName: qsTr("Follow style")
-                                currentIndex: root.v.trackStyle
-                                onActivated: (i) => Cam.set("trackStyle", i)
-                            }
-                        }
-                        SettingRow {
-                            // Framing belongs to Person; the reason it's grey stays on screen.
-                            readonly property bool person: (root.v.mode !== 0 ? root.v.mode : root.v.lastTrackingMode) === 2
-                            id: framingRow
-                            label: qsTr("Framing")
-                            description: person ? qsTr("How much of you stays in the picture")
-                                                : qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
-                            showDescription: true
-                            alsoKey: "framing"
-                            Segmented {
-                                options: [qsTr("Full body"), qsTr("Upper body"), qsTr("Close-up")]
-                                accessibleName: qsTr("Framing")
-                                currentIndex: framingRow.person ? root.v.framing : -1
-                                enabled: root.connected && !root.v.asleep && framingRow.person
-                                opacity: enabled ? 1 : 0.5
-                                onActivated: (i) => Cam.set("framing", i)
-                            }
-                        }
-                        SettingRow {
-                            label: qsTr("Zoom in automatically while tracking")
-                            alsoKey: "autoZoom"
-                            Toggle { checked: root.v.autoZoom; onToggled: Cam.set("autoZoom", checked) }
-                        }
-                        SettingRow {
-                            label: qsTr("Resume tracking by itself")
-                            description: qsTr("After you move the camera by hand, turn tracking back on once you stop")
-                            Toggle { checked: root.v.autoResume; onToggled: Cam.set("autoResume", checked) }
-                        }
-                        SliderRow {
-                            Layout.fillWidth: true
-                            visible: root.v.autoResume
-                            label: qsTr("Resume after")
-                            from: 2; to: 30; stepSize: 1
-                            value: root.v.autoResumeSeconds
-                            valueText: qsTr("%1 s").arg(root.v.autoResumeSeconds)
-                            onMoved: (x) => Cam.set("autoResumeSeconds", Math.round(x))
-                        }
-                    }
-
-                    // ------------------------------------------------ tracking area
-                    Section {
-                        sectionId: "area"
-                        navGroup: "tracking"
-                        title: qsTr("Tracking area")
-                        help: qsTr("Keep tracking inside a set area, so the camera never turns toward a window or a door.")
-                        SettingRow {
-                            label: qsTr("Guide light while adjusting the tracking area")
-                            description: qsTr("The camera's light shows a pattern while you change the area")
-                            Toggle { checked: root.v.guideLight; onToggled: Cam.set("guideLight", checked) }
-                        }
-                        headerExtras: Toggle {
-                            checked: root.v.zoneEnabled
-                            enabled: root.connected
-                            Accessible.name: qsTr("Limit tracking to an area")
-                            onToggled: Cam.set("zoneEnabled", checked)
-                        }
-
-                        SettingRow {
-                            label: qsTr("Draw it on the picture")
-                            description: qsTr("Drag its corners over the live picture, with the whole turning range below it")
-                            Btn { text: qsTr("Draw on the picture"); iconName: "area"; compact: true; enabled: root.connected && !root.v.asleep; onClicked: root.drawArea() }
-                        }
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2
-                            columnSpacing: 24
-                            rowSpacing: 16
-                            enabled: root.connected
-                            SliderRow {
-                                Layout.fillWidth: true
-                                label: qsTr("Left limit")
-                                from: -120; to: 0; stepSize: 1
-                                value: root.v.zoneYawMin
-                                valueText: Math.round(-root.v.zoneYawMin) + "°"
-                                onMoved: (x) => Cam.setZoneEdges(Math.round(x), root.v.zoneYawMax, root.v.zonePitchMin, root.v.zonePitchMax)
-                            }
-                            SliderRow {
-                                Layout.fillWidth: true
-                                label: qsTr("Right limit")
-                                from: 0; to: 120; stepSize: 1
-                                value: root.v.zoneYawMax
-                                valueText: Math.round(root.v.zoneYawMax) + "°"
-                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, Math.round(x), root.v.zonePitchMin, root.v.zonePitchMax)
-                            }
-                            SliderRow {
-                                Layout.fillWidth: true
-                                label: qsTr("Upper limit")
-                                from: 0; to: 90; stepSize: 1
-                                value: -root.v.zonePitchMin
-                                valueText: Math.round(-root.v.zonePitchMin) + "° " + qsTr("up")
-                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, -Math.round(x), root.v.zonePitchMax)
-                            }
-                            SliderRow {
-                                Layout.fillWidth: true
-                                label: qsTr("Lower limit")
-                                from: 0; to: 90; stepSize: 1
-                                value: root.v.zonePitchMax
-                                valueText: Math.round(root.v.zonePitchMax) + "° " + qsTr("down")
-                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, root.v.zonePitchMin, Math.round(x))
-                            }
-                        }
-                        SettingRow {
-                            label: qsTr("Pick who to follow")
-                            showDescription: true
-                            description: qsTr("Follows whoever is in the area. When off, you choose the person with a gesture.")
-                            Toggle { checked: root.v.zoneAutoSelect; enabled: root.connected; onToggled: Cam.set("zoneAutoSelect", checked) }
-                        }
-                        SettingRow {
-                            label: qsTr("Starting position in the area")
-                            divider: false
-                            Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.zoneStart("use-current") }
-                            Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.zoneStart("go") }
-                            Btn { text: qsTr("Reset area"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: { Cam.resetZone(); Cam.zoneStart("reset") } }
-                        }
-                    }
-
+                    // ================================================ CAMERA
                     // ------------------------------------------------ image
                     Section {
                         sectionId: "image"
+                        navGroup: "camera"
                         title: qsTr("Image")
                         everyApp: true
                         help: qsTr("Brightness, white balance, HDR, mirror and the face settings are also on the Studio page, in the Image card.")
@@ -517,22 +297,180 @@ Rectangle {
                             Toggle { checked: root.v.mirrored; enabled: root.connected; onToggled: Cam.set("mirrored", checked) }
                         }
                     }
+                    // ------------------------------------------------ movement
+                    Section {
+                        sectionId: "motion"
+                        navGroup: "camera"
+                        title: qsTr("Movement and zoom")
+                        ZoomSpeedRow { Layout.fillWidth: true; alsoKey: "zoomSpeed" }
+                        SliderRow {
+                            Layout.fillWidth: true
+                            label: qsTr("Steering speed")
+                            alsoKey: "gimbalSpeed"
+                            tip: qsTr("The aim pad, the arrow keys and dragging the picture. Arrow keys reach it in under half a second and ease to a stop.")
+                            from: 10; to: 120; stepSize: 5
+                            value: root.v.gimbalSpeed
+                            valueText: qsTr("%1°/s · edge to edge in %2 s").arg(root.v.gimbalSpeed).arg(Math.round(240 / Math.max(1, root.v.gimbalSpeed) * 10) / 10)
+                            onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
+                        }
+                        SettingRow {
+                            label: qsTr("Preset speed")
+                            alsoKey: "smoothness"
+                            description: qsTr("How fast presets, double-click aiming and Recenter move the camera. When you steer it yourself, Steering speed applies instead.")
+                            GlideSelect { implicitWidth: 200; enabled: root.connected }
+                        }
+                        SettingRow {
+                            label: qsTr("Camera mounted upside down")
+                            description: qsTr("Tells the camera to reverse its turning direction")
+                            Toggle { checked: root.v.yawReverse; onToggled: Cam.set("yawReverse", checked) }
+                        }
 
+                        Label2 { text: qsTr("Advanced"); Layout.topMargin: 8 }
+                        SettingRow {
+                            label: qsTr("Check movement directions")
+                            description: qsTr("Up should move the camera up and Right should move it right. If they don't, this fixes it in two steps.")
+                            Btn { text: qsTr("Check…"); iconName: "move"; compact: true; enabled: root.connected; onClicked: root.openDirectionCheck() }
+                        }
+                        SettingRow {
+                            label: qsTr("Flip left and right")
+                            description: qsTr("For every control: arrow keys, the aim pad, double-click aiming and dragging. Normally off.")
+                            Toggle { checked: root.v.invertPan; onToggled: Cam.set("invertPan", checked) }
+                        }
+                        SettingRow {
+                            label: qsTr("Flip up and down")
+                            description: qsTr("For every control. Normally off.")
+                            divider: false
+                            Toggle { checked: root.v.invertTilt; onToggled: Cam.set("invertTilt", checked) }
+                        }
+                    }
+
+                    // ------------------------------------------------ start position
+                    Section {
+                        sectionId: "startup"
+                        navGroup: "camera"
+                        title: qsTr("When the camera turns on")
+                        help: qsTr("Where the camera points and how it tracks when it turns on.")
+                        SettingRow {
+                            label: qsTr("Camera starts at")
+                            readonly property string startName: {
+                                for (const p of Cam.presets) if (p.id === root.v.startupPreset) return p.name
+                                return ""
+                            }
+                            showDescription: true
+                            description: (startName.length > 0 ? qsTr("Now: the “%1” preset. ").arg(startName) : root.v.startupPreset === -1 ? qsTr("Now: straight ahead. ") : "")
+                                         + qsTr("Saved on the camera. A preset can be the start too: choose Start here in its menu in the Studio.")
+                            Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.startup("use-current") }
+                            Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.startup("go") }
+                            Btn { text: qsTr("Reset"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.startup("reset") }
+                        }
+                        SettingRow {
+                            label: qsTr("Tracking mode at startup")
+                            divider: false
+                            Select {
+                                model: [qsTr("Off"), qsTr("Person · upper body"), qsTr("Person · full body"), qsTr("Person · close-up"),
+                                        qsTr("Group"), qsTr("Hand"), qsTr("Desk"), qsTr("Whiteboard")]
+                                currentIndex: root.v.bootMode
+                                enabled: root.connected
+                                onActivated: (i) => Cam.set("bootMode", i)
+                            }
+                        }
+                    }
+                    // ================================================ TRACKING
+                    // ------------------------------------------------ tracking
+                    Section {
+                        sectionId: "tracking"
+                        navGroup: "tracking"
+                        title: qsTr("Tracking")
+                        help: qsTr("How the camera behaves while it follows you.")
+                        SettingRow {
+                            label: qsTr("Follow style")
+                            description: qsTr("How the camera keeps you in the picture")
+                            showDescription: true
+                            alsoKey: "trackStyle"
+                            Segmented {
+                                options: [qsTr("Balanced"), qsTr("Room above head"), qsTr("Quick")]
+                                tips: [qsTr("Keeps you near the middle, with even space around you"),
+                                       qsTr("Leaves more space above your head, for standing or tall shots"),
+                                       qsTr("Reacts faster, for when you move around a lot")]
+                                accessibleName: qsTr("Follow style")
+                                currentIndex: root.v.trackStyle
+                                onActivated: (i) => Cam.set("trackStyle", i)
+                            }
+                        }
+                        SettingRow {
+                            // Framing belongs to Person; the reason it's grey stays on screen.
+                            readonly property bool person: (root.v.mode !== 0 ? root.v.mode : root.v.lastTrackingMode) === 2
+                            id: framingRow
+                            label: qsTr("Framing")
+                            description: person ? qsTr("How much of you stays in the picture")
+                                                : qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
+                            showDescription: true
+                            alsoKey: "framing"
+                            Segmented {
+                                options: [qsTr("Full body"), qsTr("Upper body"), qsTr("Close-up")]
+                                accessibleName: qsTr("Framing")
+                                currentIndex: framingRow.person ? root.v.framing : -1
+                                enabled: root.connected && !root.v.asleep && framingRow.person
+                                opacity: enabled ? 1 : 0.5
+                                onActivated: (i) => Cam.set("framing", i)
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("Zoom in automatically while tracking")
+                            alsoKey: "autoZoom"
+                            Toggle { checked: root.v.autoZoom; onToggled: Cam.set("autoZoom", checked) }
+                        }
+                        SettingRow {
+                            label: qsTr("Resume tracking by itself")
+                            description: qsTr("After you move the camera by hand, turn tracking back on once you stop")
+                            Toggle { checked: root.v.autoResume; onToggled: Cam.set("autoResume", checked) }
+                        }
+                        SliderRow {
+                            Layout.fillWidth: true
+                            visible: root.v.autoResume
+                            label: qsTr("Resume after")
+                            from: 2; to: 30; stepSize: 1
+                            value: root.v.autoResumeSeconds
+                            valueText: qsTr("%1 s").arg(root.v.autoResumeSeconds)
+                            onMoved: (x) => Cam.set("autoResumeSeconds", Math.round(x))
+                        }
+                    }
+                    // ------------------------------------------------ gestures
+                    Section {
+                        sectionId: "gestures"
+                        navGroup: "tracking"
+                        title: qsTr("Gestures")
+                        SettingRow {
+                            label: qsTr("Select or release the target")
+                            description: qsTr("Raise an open palm")
+                            Toggle { checked: root.v.gestureSelect; onToggled: Cam.set("gestureSelect", checked) }
+                        }
+                        SettingRow {
+                            label: qsTr("Zoom in and out")
+                            description: qsTr("Make an L shape with your thumb and finger")
+                            Toggle { checked: root.v.gestureZoom; onToggled: Cam.set("gestureZoom", checked) }
+                        }
+                        SettingRow {
+                            label: qsTr("Dynamic zoom")
+                            Toggle { checked: root.v.gestureDynamic; onToggled: Cam.set("gestureDynamic", checked) }
+                        }
+                        SettingRow {
+                            label: qsTr("Reverse dynamic zoom direction")
+                            divider: false
+                            dim: !root.v.gestureDynamic
+                            Toggle { checked: root.v.gestureReverse; enabled: root.v.gestureDynamic; onToggled: Cam.set("gestureReverse", checked) }
+                        }
+                    }
                     // ------------------------------------------------ microphone and voice
                     Section {
                         sectionId: "voice"
+                        navGroup: "tracking"
                         title: qsTr("Microphone and voice")
                         help: qsTr("How the camera’s microphone sounds, and the commands you can say to it.")
                         SettingRow {
                             label: qsTr("Automatic mic volume")
                             description: qsTr("Evens out loud and quiet speech")
                             Toggle { checked: root.v.audioAutoGain; enabled: root.connected; onToggled: Cam.set("audioAutoGain", checked) }
-                        }
-                        SettingRow {
-                            label: qsTr("Keep the microphone on while asleep")
-                            showDescription: true
-                            description: qsTr("Other apps can still hear you while the camera sleeps")
-                            Toggle { checked: root.v.micDuringSleep; enabled: root.connected; onToggled: Cam.set("micDuringSleep", checked) }
                         }
                         SettingRow {
                             id: voiceMaster
@@ -592,61 +530,89 @@ Rectangle {
                             }
                         }
                     }
-
-                    // ------------------------------------------------ gestures
+                    // ------------------------------------------------ tracking area
                     Section {
-                        sectionId: "gestures"
-                        title: qsTr("Gestures")
+                        sectionId: "area"
+                        navGroup: "tracking"
+                        title: qsTr("Tracking area")
+                        help: qsTr("Keep tracking inside a set area, so the camera never turns toward a window or a door.")
                         SettingRow {
-                            label: qsTr("Select or release the target")
-                            description: qsTr("Raise an open palm")
-                            Toggle { checked: root.v.gestureSelect; onToggled: Cam.set("gestureSelect", checked) }
+                            label: qsTr("Guide light while adjusting the tracking area")
+                            description: qsTr("The camera's light shows a pattern while you change the area")
+                            Toggle { checked: root.v.guideLight; onToggled: Cam.set("guideLight", checked) }
+                        }
+                        headerExtras: Toggle {
+                            checked: root.v.zoneEnabled
+                            enabled: root.connected
+                            Accessible.name: qsTr("Limit tracking to an area")
+                            onToggled: Cam.set("zoneEnabled", checked)
+                        }
+
+                        SettingRow {
+                            label: qsTr("Draw it on the picture")
+                            description: qsTr("Drag its corners over the live picture, with the whole turning range below it")
+                            Btn { text: qsTr("Draw on the picture"); iconName: "area"; compact: true; enabled: root.connected && !root.v.asleep; onClicked: root.drawArea() }
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 24
+                            rowSpacing: 16
+                            enabled: root.connected
+                            SliderRow {
+                                Layout.fillWidth: true
+                                label: qsTr("Left limit")
+                                from: -120; to: 0; stepSize: 1
+                                value: root.v.zoneYawMin
+                                valueText: Math.round(-root.v.zoneYawMin) + "°"
+                                onMoved: (x) => Cam.setZoneEdges(Math.round(x), root.v.zoneYawMax, root.v.zonePitchMin, root.v.zonePitchMax)
+                            }
+                            SliderRow {
+                                Layout.fillWidth: true
+                                label: qsTr("Right limit")
+                                from: 0; to: 120; stepSize: 1
+                                value: root.v.zoneYawMax
+                                valueText: Math.round(root.v.zoneYawMax) + "°"
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, Math.round(x), root.v.zonePitchMin, root.v.zonePitchMax)
+                            }
+                            SliderRow {
+                                Layout.fillWidth: true
+                                label: qsTr("Upper limit")
+                                from: 0; to: 90; stepSize: 1
+                                value: -root.v.zonePitchMin
+                                valueText: Math.round(-root.v.zonePitchMin) + "° " + qsTr("up")
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, -Math.round(x), root.v.zonePitchMax)
+                            }
+                            SliderRow {
+                                Layout.fillWidth: true
+                                label: qsTr("Lower limit")
+                                from: 0; to: 90; stepSize: 1
+                                value: root.v.zonePitchMax
+                                valueText: Math.round(root.v.zonePitchMax) + "° " + qsTr("down")
+                                onMoved: (x) => Cam.setZoneEdges(root.v.zoneYawMin, root.v.zoneYawMax, root.v.zonePitchMin, Math.round(x))
+                            }
                         }
                         SettingRow {
-                            label: qsTr("Zoom in and out")
-                            description: qsTr("Make an L shape with your thumb and finger")
-                            Toggle { checked: root.v.gestureZoom; onToggled: Cam.set("gestureZoom", checked) }
+                            label: qsTr("Pick who to follow")
+                            showDescription: true
+                            description: qsTr("Follows whoever is in the area. When off, you choose the person with a gesture.")
+                            Toggle { checked: root.v.zoneAutoSelect; enabled: root.connected; onToggled: Cam.set("zoneAutoSelect", checked) }
                         }
                         SettingRow {
-                            label: qsTr("Dynamic zoom")
-                            Toggle { checked: root.v.gestureDynamic; onToggled: Cam.set("gestureDynamic", checked) }
-                        }
-                        SettingRow {
-                            label: qsTr("Reverse dynamic zoom direction")
+                            label: qsTr("Starting position in the area")
                             divider: false
-                            dim: !root.v.gestureDynamic
-                            Toggle { checked: root.v.gestureReverse; enabled: root.v.gestureDynamic; onToggled: Cam.set("gestureReverse", checked) }
+                            Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.zoneStart("use-current") }
+                            Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.zoneStart("go") }
+                            Btn { text: qsTr("Reset area"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: { Cam.resetZone(); Cam.zoneStart("reset") } }
                         }
                     }
-
-                    // ------------------------------------------------ startup and sleep
+                    // ================================================ SLEEP
+                    // ------------------------------------------------ sleep
                     Section {
-                        sectionId: "startup"
-                        title: qsTr("Startup and sleep")
-                        help: qsTr("What the camera does when it turns on, and when it goes to sleep.")
-                        SettingRow {
-                            label: qsTr("Camera starts at")
-                            readonly property string startName: {
-                                for (const p of Cam.presets) if (p.id === root.v.startupPreset) return p.name
-                                return ""
-                            }
-                            showDescription: true
-                            description: (startName.length > 0 ? qsTr("Now: the “%1” preset. ").arg(startName) : root.v.startupPreset === -1 ? qsTr("Now: straight ahead. ") : "")
-                                         + qsTr("Saved on the camera. A preset can be the start too: choose Start here in its menu in the Studio.")
-                            Btn { text: qsTr("Use current view"); compact: true; enabled: root.connected; onClicked: Cam.startup("use-current") }
-                            Btn { text: qsTr("Go there"); compact: true; enabled: root.connected; onClicked: Cam.startup("go") }
-                            Btn { text: qsTr("Reset"); variant: "ghost"; compact: true; enabled: root.connected; onClicked: Cam.startup("reset") }
-                        }
-                        SettingRow {
-                            label: qsTr("Tracking mode at startup")
-                            Select {
-                                model: [qsTr("Off"), qsTr("Person · upper body"), qsTr("Person · full body"), qsTr("Person · close-up"),
-                                        qsTr("Group"), qsTr("Hand"), qsTr("Desk"), qsTr("Whiteboard")]
-                                currentIndex: root.v.bootMode
-                                enabled: root.connected
-                                onActivated: (i) => Cam.set("bootMode", i)
-                            }
-                        }
+                        sectionId: "sleep"
+                        navGroup: "sleep"
+                        title: qsTr("Sleep")
+                        help: qsTr("When the camera goes to sleep, and what it shows and hears meanwhile.")
                         SettingRow {
                             label: qsTr("Go to sleep when idle")
                             Select {
@@ -659,11 +625,17 @@ Rectangle {
                         SettingRow {
                             label: qsTr("Picture on the camera while asleep")
                             description: qsTr("One of the three pictures saved on the camera")
-                            divider: false
                             SleepPicturePicker { enabled: root.connected && root.v.hasSleepPicture; showLabel: false }
                         }
+                        SettingRow {
+                            label: qsTr("Keep the microphone on while asleep")
+                            showDescription: true
+                            divider: false
+                            description: qsTr("Other apps can still hear you while the camera sleeps")
+                            Toggle { checked: root.v.micDuringSleep; enabled: root.connected; onToggled: Cam.set("micDuringSleep", checked) }
+                        }
                     }
-
+                    // ================================================ GIMBOT
                     // ------------------------------------------------ profiles
                     Section {
                         sectionId: "profiles"
@@ -695,10 +667,10 @@ Rectangle {
                             Btn { text: qsTr("Export…"); iconName: "download"; variant: "ghost"; compact: true; enabled: Cam.profiles.length > 0; onClicked: exportDialog.open() }
                         }
                     }
-
                     // ------------------------------------------------ app
                     Section {
                         sectionId: "app"
+                        navGroup: "app"
                         title: qsTr("App and updates")
                         Label2 { text: qsTr("Appearance") }
                         SettingRow {
@@ -720,6 +692,17 @@ Rectangle {
                                 options: [qsTr("Gimbot"), qsTr("System")]
                                 currentIndex: root.v.systemAccent ? 1 : 0
                                 onActivated: (i) => Cam.set("systemAccent", i === 1)
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("Lower preview frame rates")
+                            description: Platform.directVideoAvailable
+                                ? qsTr("Lets the quality menu offer every frame rate the camera lists, like 1080p at 30 fps, by reading the video directly. Turn off if the preview misbehaves at those rates.")
+                                : qsTr("Not available on this system.")
+                            Toggle {
+                                enabled: Platform.directVideoAvailable
+                                checked: root.v.directVideo !== false && Platform.directVideoAvailable
+                                onToggled: Cam.set("directVideo", checked)
                             }
                         }
                         SettingRow {
@@ -865,7 +848,66 @@ Rectangle {
                             Btn { text: qsTr("About Gimbot"); iconName: "info"; variant: "ghost"; compact: true; onClicked: root.openAbout() }
                         }
                     }
-
+                    // ------------------------------------------------ sdk
+                    Section {
+                        sectionId: "sdk"
+                        navGroup: "app"
+                        title: qsTr("OBSBOT SDK")
+                        help: qsTr("The camera maker's library that Gimbot is built with. Gimbot keeps a copy so updates can rebuild without your Downloads folder.")
+                        SettingRow {
+                            id: sdkRow
+                            readonly property string saved: Platform.savedSdk
+                            readonly property string savedVersion: saved.replace(/^libdev_?v?/, "").replace(/\.zip$/, "")
+                            readonly property bool newer: saved.length > 0 && savedVersion !== Platform.sdkVersion
+                            label: qsTr("Built with version %1").arg(Platform.sdkVersion)
+                            divider: false
+                            showDescription: true
+                            description: saved.length > 0
+                                ? (newer ? qsTr("Saved: %1 (newer than this build). Rebuild Gimbot to use it.").arg(saved)
+                                         : qsTr("Saved in Gimbot's folder: %1. You can delete it from Downloads.").arg(saved))
+                                : qsTr("No SDK saved in Gimbot's folder yet. Add it so updates work without your Downloads folder.")
+                            Btn { text: qsTr("Open folder"); iconName: "folder"; variant: "ghost"; compact: true; onClicked: Platform.openSdkFolder() }
+                            Btn { text: qsTr("Add SDK…"); iconName: "plus"; compact: true; onClicked: sdkDialog.open() }
+                            Btn {
+                                visible: sdkRow.newer && Updater.canInstall
+                                text: qsTr("Rebuild")
+                                iconName: "refresh"
+                                variant: "primary"
+                                compact: true
+                                onClicked: { Updater.rebuild(); root.openUpdate() }
+                            }
+                        }
+                    }
+                    // ------------------------------------------------ device
+                    Section {
+                        sectionId: "device"
+                        navGroup: "app"
+                        title: qsTr("About this camera")
+                        // Facts about the camera, one per row. (Not a Repeater in a
+                        // GridLayout with wrapping text: on Qt 6.4 that re-entered its
+                        // own layout pass when the window narrowed, and crashed.)
+                        Fact { label: qsTr("Model"); value: root.connected ? Cam.model : "—" }
+                        Fact { label: qsTr("Serial number"); value: root.connected ? Cam.serial : "—" }
+                        Fact {
+                            label: qsTr("Firmware")
+                            value: root.connected ? Cam.firmware : "—"
+                            description: qsTr("Firmware updates need OBSBOT Center on Windows or macOS: the SDK can't update firmware.")
+                        }
+                        Fact { label: qsTr("Gimbot"); value: Platform.version }
+                        // The camera's status light: shown, not set (the SDK can read
+                        // its level but has no way to change it).
+                        SettingRow {
+                            label: qsTr("Status light")
+                            description: qsTr("Its brightness, Off or 1 to 3. The OBSBOT SDK can read it but not change it: set it in OBSBOT Center on Windows or macOS.")
+                            divider: false
+                            Text {
+                                text: !root.connected || root.v.ledLevel < 0 ? "—" : root.v.ledLevel === 0 ? qsTr("Off") : qsTr("Level %1 of 3").arg(root.v.ledLevel)
+                                color: Theme.textMuted
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize
+                            }
+                        }
+                    }
                     // ------------------------------------------------ reset and remove
                     // Away from everyday settings, at the very end.
                     Section {

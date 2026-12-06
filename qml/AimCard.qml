@@ -10,6 +10,9 @@ Card {
     id: root
     title: qsTr("Aim")
     moreKey: "moreAim"
+    openKey: "aimOpen"
+    summary: qsTr("Pan %1 · Tilt %2 · Zoom %3").arg(fmt(shownPan)).arg(fmt(shownTilt)).arg(zoomText)
+    readonly property string zoomText: (Math.round((1 + (zoomSteps.maxZoom - 1) * Cam.values.zoom / 100) * 10) / 10).toFixed(1) + "×"
     readonly property bool usable: Cam.connected && !Cam.values.asleep
     headerExtras: Btn {
         text: qsTr("Recenter")
@@ -64,7 +67,7 @@ Card {
             EveryAppMark {}
             Item { Layout.fillWidth: true }
             Text {
-                text: (Math.round((1 + (zoomSteps.maxZoom - 1) * Cam.values.zoom / 100) * 10) / 10).toFixed(1) + "×"
+                text: root.zoomText
                 color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.small + 1; font.weight: Font.DemiBold
             }
         }
@@ -111,7 +114,7 @@ Card {
         from: 10; to: 120; stepSize: 5
         value: Cam.values.gimbalSpeed
         valueText: qsTr("%1°/s · edge to edge in %2 s").arg(Cam.values.gimbalSpeed).arg(root.edgeSeconds(Cam.values.gimbalSpeed))
-        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Preset speed, beside Presets. Also in Settings › Camera.")
+        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Preset speed, beside Presets. Also in Settings › Camera › Movement and zoom.")
         onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
     }
 

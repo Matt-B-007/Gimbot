@@ -303,6 +303,7 @@ int main(int argc, char *argv[])
                                    "about",
                                    "connect",
                                    "tour",
+                                   "firstrun",
                                    "directions",
                                    "uninstall",
                                    "shortcuts",
