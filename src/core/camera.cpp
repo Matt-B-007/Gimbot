@@ -93,14 +93,20 @@ void view::pictureFromOffset(const Offset &o, int fov, int zoomPercent, double &
 view::PadSpeed view::padSpeed(double dx, double dy, double radius)
 {
     if (radius <= 0) return {};
-    double nx = dx / radius, ny = -dy / radius; // screen y grows downwards
+    const double nx = dx / radius, ny = -dy / radius; // screen y grows downwards
     const double len = std::hypot(nx, ny);
-    constexpr double kDead = 0.08;
+    constexpr double kDead = 0.06; // a click on the knob, or a hand's tremor
     if (len < kDead) return {};
-    // Past the edge: full speed in that direction.
-    const double reach = std::min(1.0, (len - kDead) / (1 - kDead));
-    const double eased = std::pow(reach, 1.5);
-    return {ny / len * eased, nx / len * eased};
+    return {ny / len, nx / len};
+}
+
+double view::zoomSlowdown(int fov, int zoomPercent, double zoomMax)
+{
+    // The picture's width in degrees now, against zoomed out.
+    double thNow, tvNow, thWide, tvWide;
+    halfTangents(fov, zoomPercent, zoomMax, thNow, tvNow);
+    halfTangents(fov, 0, zoomMax, thWide, tvWide);
+    return std::atan(thNow) / std::atan(thWide);
 }
 
 bool Camera::aimAt(double x, double y, const axis::Orientation &o, float speed)

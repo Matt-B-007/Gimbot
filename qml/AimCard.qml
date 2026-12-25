@@ -106,15 +106,15 @@ Card {
         }
     }
 
-    // How fast the pad, the arrow keys and dragging the picture go at full reach.
+    // The one speed of the dial, the arrow keys and dragging the picture.
     SliderRow {
         Layout.fillWidth: true
         label: qsTr("Steering speed")
         flashKey: "gimbalSpeed"
-        from: 10; to: 120; stepSize: 5
+        from: 5; to: 90; stepSize: 5
         value: Cam.values.gimbalSpeed
         valueText: qsTr("%1°/s · edge to edge in %2 s").arg(Cam.values.gimbalSpeed).arg(root.edgeSeconds(Cam.values.gimbalSpeed))
-        tip: qsTr("For the aim pad, the arrow keys and dragging the picture. Presets and double-click use Preset speed, beside Presets. Also in Settings › Camera › Movement and zoom.")
+        tip: qsTr("The one speed for the dial, the arrow keys and dragging the picture (hold Shift for a quarter). Slower when zoomed in, so the picture moves at the same pace. Presets and double-click use Preset speed. Also in Settings › Camera › Movement and zoom.")
         onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
     }
 

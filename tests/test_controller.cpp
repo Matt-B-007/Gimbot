@@ -132,18 +132,64 @@ private slots:
         QVERIFY(!insideOut);
     }
 
+    // The speed check times the camera and corrects Gimbot's speeds: the
+    // simulated camera turns exactly as asked, then twice as fast.
+    void speedCheck()
+    {
+        QSignalSpy done(cam, &Controller::speedChecked);
+        cam->checkSpeed();
+        QVERIFY(cam->checkingSpeed());
+        QVERIFY(done.wait(20000));
+        QVERIFY2(done.first().at(0).toBool(), qPrintable(done.first().at(1).toString()));
+        QVERIFY(qAbs(cam->values().value("speedScale").toDouble() - 1.0) < 0.06);
+        QVERIFY(!cam->checkingSpeed());
+        qputenv("GIMBOT_FAKE_SPEED", "2");
+        done.clear();
+        cam->checkSpeed();
+        QVERIFY(done.wait(20000));
+        qunsetenv("GIMBOT_FAKE_SPEED");
+        QVERIFY2(done.first().at(0).toBool(), qPrintable(done.first().at(1).toString()));
+        QVERIFY(qAbs(cam->values().value("speedScale").toDouble() - 2.0) < 0.12);
+        // Now asking for 30 deg/s sends 15 to the camera; the readout says 30.
+        cam->set("gimbalSpeed", 30);
+        QTRY_COMPARE(cam->values().value("gimbalSpeed").toInt(), 30);
+        cam->move(0, 1);
+        QCOMPARE(cam->moveSpeed(), 30.0);
+        cam->stopMove();
+        cam->set("speedScale", 1.0);
+    }
+
     void speedNumbers()
     {
+        QCOMPARE(cam->values().value("gimbalSpeed").toInt(), 30); // the default
         cam->set("gimbalSpeed", 60);
         QTRY_COMPARE(cam->values().value("gimbalSpeed").toInt(), 60);
-        // Full speed to the right: the top speed. Half up and half right: the
-        // two together, about 42 degrees a second.
+        // One speed whichever way: right, or diagonally, it's the Steering speed.
         cam->move(0, 1);
         QCOMPARE(cam->moveSpeed(), 60.0);
-        cam->move(0.5, 0.5);
-        QCOMPARE(cam->moveSpeed(), 42.0);
+        cam->move(1, 1);
+        QCOMPARE(cam->moveSpeed(), 60.0);
+        cam->movePad(6, 0, 60); // a short push on the dial: same speed
+        QCOMPARE(cam->moveSpeed(), 60.0);
+        cam->move(0, 1, true); // Shift: a quarter
+        QCOMPARE(cam->moveSpeed(), 15.0);
         cam->stopMove();
         QCOMPARE(cam->moveSpeed(), 0.0);
+        // At most the camera's tilt limit, so diagonals keep their angle.
+        cam->set("gimbalSpeed", 120);
+        QTRY_COMPARE(cam->values().value("gimbalSpeed").toInt(), 120);
+        cam->move(1, 0);
+        QCOMPARE(cam->moveSpeed(), 90.0);
+        cam->stopMove();
+        // Zoomed in, slower, so the picture moves at the same pace.
+        cam->set("gimbalSpeed", 60);
+        cam->set("zoom", 100);
+        QTRY_COMPARE(cam->values().value("zoom").toInt(), 100);
+        cam->move(0, 1);
+        QVERIFY(cam->moveSpeed() >= 12 && cam->moveSpeed() <= 18);
+        cam->stopMove();
+        cam->set("zoom", 0);
+        QTRY_COMPARE(cam->values().value("zoom").toInt(), 0);
         // Glide speeds, as shown beside each choice.
         QCOMPARE(cam->glideSpeedFor(0), 0.0); // the camera's own top speed
         QCOMPARE(cam->glideSpeedFor(1), 60.0);

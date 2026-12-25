@@ -301,7 +301,7 @@ ApplicationWindow {
                 { title: qsTr("Save this view as a preset"), icon: "plus", run: () => studio.savePreset() },
                 { title: Cam.values.hdr ? qsTr("Turn HDR off") : qsTr("Turn HDR on"), icon: "sun", run: () => Cam.set("hdr", !Cam.values.hdr) },
                 { title: Cam.values.mirrored ? qsTr("Stop mirroring") : qsTr("Mirror the image"), icon: "sliders", run: () => Cam.set("mirrored", !Cam.values.mirrored) },
-                { title: Cam.values.previewEnabled ? qsTr("Turn the preview off") : qsTr("Turn the preview on"), icon: "eye", run: () => Cam.set("previewEnabled", !Cam.values.previewEnabled) },
+                { title: Cam.values.previewEnabled ? qsTr("Free the camera for other apps (preview off)") : qsTr("Turn the preview on"), icon: "eye", keywords: "free release obs zoom meet busy", run: () => Cam.set("previewEnabled", !Cam.values.previewEnabled) },
                 { title: qsTr("Reset image settings"), icon: "refresh", run: () => Cam.resetImage() },
                 { title: qsTr("Settings"), hint: "Ctrl ,", icon: "gear", run: () => window.openSettings() },
                 { title: studio.canEditZone ? qsTr("Draw the tracking area") : "", icon: "area", keywords: "zone limit edit", run: () => { window.page = "studio"; studio.zoneEditing = true } },

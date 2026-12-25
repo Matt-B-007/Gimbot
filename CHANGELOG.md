@@ -3,6 +3,42 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.22 (2026-12-23)
+Steering at one speed, and the fixes found since beta.21.
+- **One steering speed.** The dial, the arrow keys and dragging the picture
+  all turn the camera at the Steering speed, the way you point. A short push
+  on the dial is as fast as a long one, so it reacts straight away. Hold
+  Shift for fine moves (a quarter of the speed). Zoomed in, it slows so the
+  picture moves across the screen at the same pace. Two arrow keys together
+  go diagonally. The default is now 30°/s; the most is 90°/s, the camera's
+  limit for tilting, so diagonals keep their angle (above 90 they used to
+  drift sideways).
+- **Check the speeds** (Settings › Camera › Movement and zoom) times a short
+  turn of the camera and, if it turns faster or slower than asked, corrects
+  for it, so every speed Gimbot shows (Steering speed, Preset speed times)
+  is true.
+- **Off** is now in the Follow row on the picture.
+- **Which app has the camera.** When the preview can't get the video, it
+  says who has it ("OBS Studio is using the camera"), and for OBS, how to
+  share it with a call through its Virtual Camera.
+- **Free the camera for other apps**: the preview's eye button, the tray
+  menu and the command search all say it that way now.
+- **Bug reports ask for a line** about what happened before sending (press
+  again to send without).
+- **Bug reports show the camera's firmware version** instead of hiding it as
+  if it were a network address.
+- **After the computer sleeps,** the preview lets go of the camera first and
+  starts afresh on waking.
+- **Under the hood:** each setting has its own change signal, so the screens
+  only redraw what changed; the lower frame rates decode straight into the
+  picture (one copy instead of three); the last grids that could re-lay
+  themselves out mid-layout are fixed; unused code removed; the names of
+  modes and styles live in one place; and the three biggest files are split
+  (the controller, Settings into its four groups, and the preview).
+- **Checks pass with shellcheck 0.12** as well as 0.11: the licence-header
+  check and the release's upload checks no longer pipe into `grep -q`, which
+  could fail by chance under `pipefail`.
+
 ## 0.1.0-beta.21 (2026-12-05)
 Everything planned for 1.0, so it can all be tested together. After this,
 fixes only. A checklist for testing with a real camera is in

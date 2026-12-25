@@ -13,7 +13,10 @@ Tick each box as you go. "OK" means it does what the line says.
 - [ ] Double-click the middle of the picture: the camera turns so that spot is in the middle.
 - [ ] Double-click near each corner: same, without overshooting much.
 - [ ] Zoom in to 2×, then double-click: still lands close to the spot.
-- [ ] Drag on the picture: the camera steers, faster the further you drag; let go and it stops.
+- [ ] Drag on the picture: the camera steers the way you drag, at the same speed however far you drag; let go and it stops.
+- [ ] The dial: a short push and a push to the edge turn the camera at the same speed. It reacts as soon as you move the knob.
+- [ ] Hold Shift while using the dial, dragging or the arrow keys: a quarter of the speed. Let go of Shift mid-move: back to full.
+- [ ] Zoom in to 4×, then steer: the picture moves across the screen at about the same pace as zoomed out.
 - [ ] Scroll on the picture: zooms in and out.
 - [ ] **Lock** (or Ctrl+Shift+A): double-click, drag and scroll on the picture do nothing and a short reminder shows. The aim pad and the arrow keys still move the camera.
 - [ ] Unlock: all three work again.
@@ -21,7 +24,10 @@ Tick each box as you go. "OK" means it does what the line says.
 
 ## 2. Speeds
 
-- [ ] **Steering speed** at its maximum: hold an arrow key from one side to the other and time it. It should be close to the "edge to edge" time shown.
+- [ ] Settings › Camera › Movement and zoom › **Check the speeds**: the camera turns left and right for about 10 seconds and Gimbot says whether its speeds match. Write down what it says.
+- [ ] **Steering speed** at 30°/s, straight ahead, dial held at the right edge until the camera stops: about 4 seconds.
+- [ ] Steering speed at its maximum (90°/s): hold an arrow key from one side to the other and time it. It should be close to the "edge to edge" time shown.
+- [ ] Hold up and right together: the camera moves diagonally, not mostly sideways.
 - [ ] Steering speed at its minimum: noticeably slow, still smooth.
 - [ ] **Preset speed**: Fast, Normal, Smooth and Cinematic each take about as long as the menu says, for a preset across the room.
 - [ ] While steering, the live Speed readout shows a sensible number and goes back to 0 when you stop.
@@ -40,13 +46,17 @@ as small buttons. After each choice, open **Help › About Gimbot**: the line
 - [ ] Compare CPU use (System Monitor) for 1080p · 30 against 1080p · 60. Write both down.
 - [ ] Back to **Auto**: picture returns at the usual size.
 - [ ] At 1080p · 30, unplug the camera: Gimbot says it's looking for the camera. Plug it back in: the picture comes back.
-- [ ] Start OBS (or another app) on the camera, then choose 1080p · 30 in Gimbot: Gimbot says another app is using the picture, or falls back with a short message. No freeze, no crash.
+- [ ] Start OBS (or another app) on the camera, then choose 1080p · 30 in Gimbot: Gimbot says "OBS Studio is using the camera" and how to use OBS's Virtual Camera. No freeze, no crash.
+- [ ] Click the eye button (Free the camera for other apps), then start a Google Meet or Zoom call: the call gets the picture. Gimbot's tracking and aiming still work.
+- [ ] Tray menu › **Free the camera for other apps**: same, and unticking it brings the preview back.
+- [ ] With the preview showing, put the computer to sleep and wake it: the preview comes back by itself within a few seconds.
 - [ ] Settings › Gimbot › **Lower preview frame rates** off: the menu shows only each size's top rate. Back on: the other rates return.
 - [ ] Hide the window to the tray at 1080p · 30 and bring it back: the picture resumes.
 
 ## 4. Notices and the picture
 
 - [ ] Point the camera at a window or a lamp: the notices on the picture (Mirror, Paused, Tracking area…) and the "Follow" buttons are readable.
+- [ ] **Off** in the Follow row turns tracking off; choosing a mode turns it back on.
 - [ ] The outline that flashes when you use **Also on the Studio page** in Settings is visible over a bright picture.
 - [ ] Move the camera while tracking: the "paused" notice appears (the longer one the first time), and Resume works.
 
@@ -77,5 +87,7 @@ somewhere else (put it back afterwards to keep your settings).
 ## Results
 
 Version tested: ______  Date: ______  Qt version (Help › About): ______
+
+Check the speeds said: ______________________
 
 Anything that didn't work, and what you saw:

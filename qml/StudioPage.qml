@@ -58,36 +58,25 @@ FocusScope {
         property Item bar: topBar
     }
 
-    // Hold an arrow key to move the gimbal; let go to stop. The speed eases
-    // in and out according to the Movement setting, so it doesn't jerk.
+    // Hold an arrow key to move the gimbal at the Steering speed, like the
+    // dial and dragging the picture (two keys: diagonally; Shift: a quarter);
+    // let go to stop.
     property int heldTilt: 0
     property int heldPan: 0
-    property real curTilt: 0
-    property real curPan: 0
-    function updateMove() { if (!easeTimer.running) { easeTimer.start(); easeTimer.triggered() } }
+    property bool moving: false
+    function updateMove() {
+        if (heldTilt !== 0 || heldPan !== 0) {
+            moving = true
+            Cam.move(heldTilt, heldPan, Keyboard.shift)
+        } else if (moving) {
+            moving = false
+            Cam.stopMove()
+        }
+    }
     onActiveFocusChanged: if (!activeFocus && (heldTilt !== 0 || heldPan !== 0)) { heldTilt = 0; heldPan = 0; updateMove() }
-    Timer {
-        id: easeTimer
-        interval: 40
-        repeat: true
-        function approach(cur, target, up, down) {
-            const r = target === 0 || Math.sign(target) !== Math.sign(cur) && cur !== 0 ? down : up
-            return cur + Math.max(-r, Math.min(r, target - cur))
-        }
-        onTriggered: {
-            // One ease for everyone: full speed in about 0.4 s, stopped in
-            // about 0.3 s, so a tap is a small move and a hold isn't a jolt.
-            const up = 0.1    // share of full speed added per 40 ms tick
-            const down = 0.15
-            root.curTilt = approach(root.curTilt, root.heldTilt, up, down)
-            root.curPan = approach(root.curPan, root.heldPan, up, down)
-            if (root.curTilt === 0 && root.curPan === 0) {
-                stop()
-                Cam.stopMove()
-            } else {
-                Cam.move(root.curTilt, root.curPan)
-            }
-        }
+    Connections {
+        target: Keyboard
+        function onShiftChanged() { if (root.moving) root.updateMove() }
     }
     // The scrolling areas would otherwise take the arrow keys for themselves
     // once a button inside them has been clicked, so each of them hands its
@@ -95,7 +84,9 @@ FocusScope {
     Keys.onPressed: (e) => root.keyDown(e)
     Keys.onReleased: (e) => root.keyUp(e)
     function keyDown(e) {
+        if (e.key === Qt.Key_Shift) { Keyboard.shift = true; return } // not taken: Shift still works for others
         if (e.isAutoRepeat) { e.accepted = [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right].includes(e.key); return }
+        Keyboard.shift = (e.modifiers & Qt.ShiftModifier) !== 0
         switch (e.key) {
         case Qt.Key_Up: heldTilt = 1; break
         case Qt.Key_Down: heldTilt = -1; break
@@ -111,6 +102,7 @@ FocusScope {
         updateMove()
     }
     function keyUp(e) {
+        if (e.key === Qt.Key_Shift) { Keyboard.shift = false; return }
         if (e.isAutoRepeat) return
         if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) heldTilt = 0
         else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) heldPan = 0

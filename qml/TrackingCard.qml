@@ -16,20 +16,14 @@ Card {
     readonly property bool on: v.mode !== 0
     // The mode the switch shows/uses: the current one, or the one it will turn on.
     readonly property int shownMode: on ? v.mode : v.lastTrackingMode
-    readonly property var modeNames: ["", qsTr("Group"), qsTr("Person"), qsTr("Hand"), qsTr("Whiteboard"), qsTr("Desk")]
     readonly property bool usable: Cam.connected && !v.asleep
-    // Shared with Settings › Tracking.
-    readonly property var styleNames: [qsTr("Balanced"), qsTr("Room above head"), qsTr("Quick")]
-    readonly property var styleTips: [qsTr("Keeps you near the middle, with even space around you"),
-                                      qsTr("Leaves more space above your head, for standing or tall shots"),
-                                      qsTr("Reacts faster, for when you move around a lot")]
 
     // Paused (you moved the camera by hand) is not off: the switch stays on,
     // and Resume is on the picture.
     readonly property bool paused: !on && Cam.trackingPaused
-    subtitle: !Cam.connected ? "" : on ? qsTr("On · %1").arg(modeNames[v.mode] || "")
-                                       : paused ? qsTr("Paused · %1").arg(modeNames[shownMode] || "")
-                                       : qsTr("Off · turns on as %1").arg(modeNames[shownMode] || qsTr("Person"))
+    subtitle: !Cam.connected ? "" : on ? qsTr("On · %1").arg(Names.mode(v.mode))
+                                       : paused ? qsTr("Paused · %1").arg(Names.mode(shownMode))
+                                       : qsTr("Off · turns on as %1").arg(Names.mode(shownMode) || Names.mode(2))
 
     headerExtras: Toggle {
         id: master
@@ -37,7 +31,7 @@ Card {
         enabled: root.usable
         accessibleName: qsTr("Tracking")
         tip: root.paused ? qsTr("Paused because you moved the camera. Switch off to stop tracking (Ctrl+T resumes).")
-           : root.on ? qsTr("Turn tracking off (Ctrl+T)") : qsTr("Turn tracking on in %1 mode (Ctrl+T)").arg(root.modeNames[root.shownMode] || "")
+           : root.on ? qsTr("Turn tracking off (Ctrl+T)") : qsTr("Turn tracking on in %1 mode (Ctrl+T)").arg(Names.mode(root.shownMode))
         onToggled: Cam.setTracking(checked)
     }
 
@@ -48,7 +42,7 @@ Card {
         Segmented {
             Layout.fillWidth: true
             stretch: true
-            options: [qsTr("Full body"), qsTr("Upper body"), qsTr("Close-up")]
+            options: Names.framings
             tips: [qsTr("Keep your whole body in the picture"), qsTr("Head and shoulders down to the waist"), qsTr("Head and shoulders")]
             accessibleName: qsTr("Framing")
             currentIndex: root.shownMode === 2 ? root.v.framing : -1
@@ -92,8 +86,8 @@ Card {
             Segmented {
                 Layout.fillWidth: true
                 stretch: true
-                options: root.styleNames
-                tips: root.styleTips
+                options: Names.styles
+                tips: Names.styleTips
                 accessibleName: qsTr("Follow style")
                 currentIndex: root.v.trackStyle
                 enabled: root.usable

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(gimbot VERSION 0.1.0 LANGUAGES CXX)
 # The full version, including any pre-release part. project() only accepts
 # numbers, so this is what the app, the installer and the package use.
-set(GIMBOT_VERSION "0.1.0-beta.21")
+set(GIMBOT_VERSION "0.1.0-beta.22")
 if(NOT GIMBOT_VERSION MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
     message(FATAL_ERROR "GIMBOT_VERSION (${GIMBOT_VERSION}) must start with the project version (${PROJECT_VERSION})")
 endif()
@@ -184,7 +184,7 @@ if(BUILD_GUI)
 
     qt_add_executable(gimbot
         src/app/main.cpp
-        src/app/controller.cpp src/app/controller.hpp
+        src/app/controller.cpp src/app/controller.hpp src/app/controller_internal.hpp src/app/controller_settings.cpp src/app/controller_motion.cpp src/app/controller_presets.cpp
         src/app/worker.cpp src/app/worker.hpp
         src/app/logger.cpp src/app/logger.hpp
         src/app/updater.cpp src/app/updater.hpp
@@ -197,9 +197,10 @@ if(BUILD_GUI)
         src/app/crashlog.cpp src/app/crashlog.hpp
         src/app/selftest.cpp src/app/selftest.hpp
         src/app/directvideo.cpp src/app/directvideo.hpp
-        src/app/framedecode.cpp src/app/framedecode.hpp)
+        src/app/framedecode.cpp src/app/framedecode.hpp
+        src/app/camerauser.cpp src/app/camerauser.hpp)
 
-    set_source_files_properties(qml/Theme.qml qml/Highlight.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    set_source_files_properties(qml/Theme.qml qml/Highlight.qml qml/Keyboard.qml qml/Names.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     # Place every QML file and asset at the module's root (not under qml/),
     # so files in the module see Theme as the shared singleton.
     file(GLOB _gimbot_qml_assets RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -214,15 +215,15 @@ if(BUILD_GUI)
         RESOURCE_PREFIX /qt/qml
         QML_FILES
             qml/Main.qml qml/Theme.qml
-            qml/StudioPage.qml qml/SettingsPage.qml qml/ConnectPage.qml
-            qml/TopBar.qml qml/Preview.qml qml/PresetStrip.qml
+            qml/StudioPage.qml qml/SettingsPage.qml qml/SettingsCamera.qml qml/SettingsTracking.qml qml/SettingsSleep.qml qml/SettingsGimbot.qml qml/SettingsSection.qml qml/SettingsFact.qml qml/SettingsLabel.qml qml/ConnectPage.qml
+            qml/TopBar.qml qml/Preview.qml qml/PreviewStatePanel.qml qml/PreviewQualityMenu.qml qml/PreviewDock.qml qml/PreviewLockButton.qml qml/PresetStrip.qml
             qml/AimCard.qml qml/TrackingCard.qml qml/ImageCard.qml qml/Banner.qml
             qml/CommandPalette.qml qml/ReportDialog.qml qml/AboutDialog.qml
             qml/NameDialog.qml qml/ConfirmDialog.qml qml/UpdateDialog.qml qml/Sheet.qml qml/Toasts.qml
             qml/NavRail.qml qml/SleepPicturePicker.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
             qml/SliderRow.qml qml/Select.qml qml/Card.qml qml/SettingRow.qml qml/Field.qml
             qml/Kbd.qml qml/StyledMenu.qml qml/AbstractButtonLike.qml
-            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Highlight.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/FirstRun.qml qml/Tour.qml
+            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/CameraChip.qml qml/Highlight.qml qml/Keyboard.qml qml/Names.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/FirstRun.qml qml/Tour.qml
             qml/DirectionCheck.qml qml/UninstallDialog.qml qml/ShortcutsDialog.qml
         RESOURCES
             qml/icons/gimbot.svg
@@ -274,7 +275,8 @@ if(BUILD_TESTING)
     add_test(NAME web_addresses COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_urls.sh ${CMAKE_CURRENT_SOURCE_DIR})
     if(BUILD_GUI)
         add_executable(gimbot_controller_tests tests/test_controller.cpp
-            src/app/controller.cpp src/app/worker.cpp src/app/logger.cpp src/app/settingsstore.cpp)
+            src/app/controller.cpp src/app/controller_settings.cpp src/app/controller_motion.cpp src/app/controller_presets.cpp
+            src/app/worker.cpp src/app/logger.cpp src/app/settingsstore.cpp)
         target_include_directories(gimbot_controller_tests PRIVATE src/app)
         target_link_libraries(gimbot_controller_tests PRIVATE gimbotcore Qt6::Core Qt6::Gui Qt6::Qml Qt6::Test)
         set_target_properties(gimbot_controller_tests PROPERTIES AUTOMOC ON)
@@ -284,7 +286,7 @@ if(BUILD_TESTING)
 
         # Theme contrast, tray icon states and report redaction.
         add_executable(gimbot_ui_tests tests/test_ui.cpp src/app/trayicon.cpp src/app/redact.cpp src/app/framedecode.cpp
-            src/app/directvideo.cpp src/app/directvideo.hpp)
+            src/app/directvideo.cpp src/app/directvideo.hpp src/app/camerauser.cpp src/app/camerauser.hpp)
         target_include_directories(gimbot_ui_tests PRIVATE src/app)
         target_compile_definitions(gimbot_ui_tests PRIVATE GIMBOT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(gimbot_ui_tests PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Multimedia Qt6::Test)

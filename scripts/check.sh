@@ -117,7 +117,9 @@ fi
 step "Licence headers (SPDX-License-Identifier: MIT in every source file)"
 no_spdx=()
 while IFS= read -r -d '' f; do
-    if ! head -n 3 "$f" | grep -q "SPDX-License-Identifier: MIT"; then no_spdx+=("$f"); fi
+    # Not "head | grep -q": with pipefail, grep stopping early can make head
+    # fail on the closed pipe, and a file with a header would be listed.
+    if ! grep -q "SPDX-License-Identifier: MIT" < <(head -n 3 "$f"); then no_spdx+=("$f"); fi
 done < <(find . \( -path ./.git -o -path "./build*" \) -prune -o -type f \
     \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.qml' -o -name '*.sh' -o -name '*.yml' \
        -o -name '*.cmake' -o -name '*.py' -o -name CMakeLists.txt -o -name PKGBUILD \) -print0)
@@ -157,7 +159,7 @@ lint_dir="$(realpath "$BUILD_DIR")/qmllint"
 rm -rf "$lint_dir"
 mkdir -p "$lint_dir/Gimbot"
 cp qml/*.qml "$lint_dir/Gimbot/"
-cp -r qml/icons qml/fonts "$lint_dir/Gimbot/"
+cp -R qml/icons qml/fonts "$lint_dir/Gimbot/"
 grep -vE '^(typeinfo|prefer) ' "$BUILD_DIR/Gimbot/qmldir" > "$lint_dir/Gimbot/qmldir"
 if [[ -f "$BUILD_DIR/Gimbot/gimbot.qmltypes" ]]; then
     cp "$BUILD_DIR/Gimbot/gimbot.qmltypes" "$lint_dir/Gimbot/"

@@ -38,37 +38,58 @@ const unsigned char kStandardDht[] = {
 };
 } // namespace
 
-QByteArray withHuffmanTables(const QByteArray &jpeg)
+namespace {
+// Whether a JPEG has its own Huffman tables (a DHT segment before the image
+// data). Not a JPEG, or damaged: say yes, and let the decoder judge it.
+bool hasTables(const unsigned char *p, qsizetype n)
 {
-    const auto *p = reinterpret_cast<const unsigned char *>(jpeg.constData());
-    const qsizetype n = jpeg.size();
-    if (n < 4 || p[0] != 0xFF || p[1] != 0xD8) return jpeg; // not a JPEG: leave it to the decoder
+    if (n < 4 || p[0] != 0xFF || p[1] != 0xD8) return true;
     // Walk the segments up to the image data (SOS). Many webcams leave the
     // Huffman tables (DHT) out of MJPEG frames to save space, because MJPEG
     // says to use the standard ones; ordinary decoders then refuse the frame.
     qsizetype i = 2;
     while (i + 4 <= n) {
-        if (p[i] != 0xFF) return jpeg; // damaged: let the decoder say so
+        if (p[i] != 0xFF) return true;
         const unsigned char marker = p[i + 1];
         if (marker == 0xFF) { // fill byte
             ++i;
             continue;
         }
-        if (marker == 0xC4) return jpeg; // has its own tables
-        if (marker == 0xDA) break;       // image data starts: none found
+        if (marker == 0xC4) return true;  // has its own tables
+        if (marker == 0xDA) return false; // image data starts: none found
         if (marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01) {
             i += 2;
             continue;
         }
         const int len = (p[i + 2] << 8) | p[i + 3];
-        if (len < 2) return jpeg;
+        if (len < 2) return true;
         i += 2 + len;
     }
+    return false;
+}
+} // namespace
+
+void copyWithTables(const char *data, qsizetype n, QByteArray &out)
+{
+    const auto *p = reinterpret_cast<const unsigned char *>(data);
+    const bool add = !hasTables(p, n);
+    const qsizetype dht = add ? qsizetype(sizeof kStandardDht) : 0;
+    out.resize(n + dht); // keeps its memory from frame to frame
+    char *o = out.data();
+    if (add) {
+        std::memcpy(o, data, 2); // SOI, then the tables, then the rest
+        std::memcpy(o + 2, kStandardDht, size_t(dht));
+        std::memcpy(o + 2 + dht, data + 2, size_t(n - 2));
+    } else {
+        std::memcpy(o, data, size_t(n));
+    }
+}
+
+QByteArray withHuffmanTables(const QByteArray &jpeg)
+{
+    if (hasTables(reinterpret_cast<const unsigned char *>(jpeg.constData()), jpeg.size())) return jpeg;
     QByteArray out;
-    out.reserve(n + qsizetype(sizeof kStandardDht));
-    out.append(jpeg.constData(), 2); // SOI
-    out.append(reinterpret_cast<const char *>(kStandardDht), qsizetype(sizeof kStandardDht));
-    out.append(jpeg.constData() + 2, n - 2);
+    copyWithTables(jpeg.constData(), jpeg.size(), out);
     return out;
 }
 
@@ -84,7 +105,12 @@ int scaleFor(int frameHeight, int targetHeight)
 
 QImage decodeJpeg(const QByteArray &frame, int scale)
 {
-    QByteArray data = withHuffmanTables(frame);
+    return decodePrepared(withHuffmanTables(frame), scale);
+}
+
+QImage decodePrepared(const QByteArray &jpeg, int scale)
+{
+    QByteArray data = jpeg; // shares, no copy
     QBuffer buffer(&data);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer, "jpeg");
@@ -97,6 +123,42 @@ QImage decodeJpeg(const QByteArray &frame, int scale)
     if (image.isNull()) return {};
     if (image.format() != QImage::Format_RGB32) image = image.convertToFormat(QImage::Format_RGB32);
     return image;
+}
+
+QSize preparedSize(const QByteArray &jpeg, int scale)
+{
+    QByteArray data = jpeg;
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer, "jpeg");
+    const QSize full = reader.size();
+    if (!full.isValid()) return {};
+    return scale > 1 ? full / scale : full;
+}
+
+bool decodeInto(const QByteArray &jpeg, int scale, uchar *dst, int bytesPerLine, QSize size, bool *inPlace)
+{
+    if (inPlace) *inPlace = false;
+    if (!dst || size.isEmpty() || bytesPerLine < size.width() * 4) return false;
+    QByteArray data = jpeg;
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer, "jpeg");
+    reader.setAutoTransform(false);
+    if (scale > 1) reader.setScaledSize(size);
+    // A picture over the frame's own memory: the decoder writes straight
+    // into it when the size and format match (colour MJPEG always does).
+    QImage target(dst, size.width(), size.height(), bytesPerLine, QImage::Format_RGB32);
+    if (!reader.read(&target) || target.size() != size) return false;
+    if (target.constBits() == dst) {
+        if (inPlace) *inPlace = true;
+        return true;
+    }
+    // It decoded somewhere else (a grey picture, say): copy it over.
+    const QImage rgb = target.format() == QImage::Format_RGB32 ? target : target.convertToFormat(QImage::Format_RGB32);
+    for (int y = 0; y < size.height(); ++y)
+        std::memcpy(dst + qsizetype(y) * bytesPerLine, rgb.constScanLine(y), size_t(size.width()) * 4);
+    return true;
 }
 
 bool yuyvLooksComplete(qsizetype bytes, int width, int height)

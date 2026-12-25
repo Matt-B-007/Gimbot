@@ -10,13 +10,13 @@ namespace {
 using RE = QRegularExpression;
 
 // An IPv4 address that isn't a version number. Version numbers show up as
-// "v1.2.3.4", "==0.11.0.1", "Qt 6.8.1.0", "1.2.3.4-beta", so anything with
+// "v1.2.3.4", "==0.11.0.1", "firmware 6.2.0.3", "1.2.3.4-beta", so anything with
 // those around it, or starting with 0 (not a usable address), stays.
 bool looksLikeVersion(const QString &text, qsizetype start, qsizetype end, const QString &match)
 {
     if (match.startsWith(QLatin1String("0."))) return true;
-    const QString before = text.mid(std::max<qsizetype>(0, start - 9), std::min<qsizetype>(start, 9)).toLower();
-    static const RE versionBefore(QStringLiteral("(v|==|>=|<=|~=|version |version: |ver )$"));
+    const QString before = text.mid(std::max<qsizetype>(0, start - 12), std::min<qsizetype>(start, 12)).toLower();
+    static const RE versionBefore(QStringLiteral("(v|==|>=|<=|~=|version |version: |ver |firmware:? \"?|fw \"?)$"));
     if (versionBefore.match(before).hasMatch()) return true;
     if (end < text.size()) {
         const QChar next = text.at(end);

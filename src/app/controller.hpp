@@ -15,6 +15,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointF>
+#include <QQmlPropertyMap>
 #include <QSettings>
 #include <QTimer>
 #include <QUrl>
@@ -44,7 +45,12 @@ private:
     Q_PROPERTY(QString model READ model NOTIFY deviceChanged)
     Q_PROPERTY(QString serial READ serial NOTIFY deviceChanged)
     Q_PROPERTY(QString firmware READ firmware NOTIFY deviceChanged)
-    Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged)
+    // Every setting, for QML: Cam.values.brightness and so on. Each setting
+    // has its own change signal, so a binding updates only when its own
+    // setting changes, not when any does (it's a QQmlPropertyMap; typed as
+    // var so the QML linter doesn't expect fixed members). Read-only from QML:
+    // change settings with set(). C++ uses values() instead.
+    Q_PROPERTY(QVariant values READ valuesForQml CONSTANT)
     Q_PROPERTY(QVariantMap ranges READ ranges NOTIFY rangesChanged)
     Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
     Q_PROPERTY(int maxPresets READ maxPresets CONSTANT)
@@ -58,6 +64,8 @@ private:
     // How fast the camera is being steered by hand right now, in degrees per
     // second (0 when it isn't): the aim pad, arrow keys or dragging the picture.
     Q_PROPERTY(double moveSpeed READ moveSpeed NOTIFY moveSpeedChanged)
+    // True while checkSpeed() is timing the camera.
+    Q_PROPERTY(bool checkingSpeed READ checkingSpeed NOTIFY checkingSpeedChanged)
     Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY activeProfileChanged)
     Q_PROPERTY(bool livePosition READ livePosition WRITE setLivePosition NOTIFY livePositionChanged)
     Q_PROPERTY(QStringList profiles READ profiles NOTIFY profilesChanged)
@@ -76,6 +84,7 @@ public:
     QString serial() const { return m_serial; }
     QString firmware() const { return m_firmware; }
     QVariantMap values() const { return m_values; }
+    QVariant valuesForQml() const;
     QVariantMap ranges() const { return m_ranges; }
     QVariantList presets() const { return m_presets; }
     int maxPresets() const { return 3; }
@@ -94,9 +103,12 @@ public:
     Q_INVOKABLE void set(const QString &key, const QVariant &value);
     Q_INVOKABLE QVariant get(const QString &key) const { return m_values.value(key); }
 
-    // Gimbal, in screen directions: -1..1 with up and right positive, scaled
-    // by gimbalSpeed.
-    Q_INVOKABLE void move(double tilt, double pan);
+    // Gimbal, in screen directions (up and right positive). Every way of
+    // steering moves at one speed, the Steering speed (gimbalSpeed), in the
+    // direction given; a length under 1 goes that much slower (the direction
+    // check uses it). fine: a quarter of the speed (Shift held). Zoomed in,
+    // it slows so the picture moves at the same pace.
+    Q_INVOKABLE void move(double tilt, double pan, bool fine = false);
     // Move briefly in one direction (for the direction check).
     Q_INVOKABLE void nudge(double tilt, double pan);
     Q_INVOKABLE void stopMove();
@@ -121,8 +133,13 @@ public:
     Q_INVOKABLE double yawFromScreen(double right) const;
     // The circle aim pad: knob offset in pixels -> speeds {up, right}, -1..1.
     Q_INVOKABLE QVariantMap padSpeed(double dx, double dy, double radius) const;
-    // Start moving at the pad's speeds (screen frame), or stop at 0, 0.
-    Q_INVOKABLE void movePad(double dx, double dy, double radius);
+    // Start moving the way the pad's knob points (screen frame), or stop in
+    // its dead zone.
+    Q_INVOKABLE void movePad(double dx, double dy, double radius, bool fine = false);
+    // Times a short turn of the camera to learn how its real speed compares
+    // with what Gimbot asks for, and saves the correction (speedScale), so
+    // the speeds Gimbot shows are true. Takes about 10 s; the camera turns.
+    Q_INVOKABLE void checkSpeed();
     // Glide speed in degrees per second for a Glide setting (0 Fast .. 3
     // Cinematic); 0 means the camera's own top speed.
     Q_INVOKABLE double glideSpeedFor(int level) const;
@@ -130,6 +147,10 @@ public:
     // current Glide setting; -1 when it moves at the camera's top speed.
     Q_INVOKABLE double glideSeconds(int presetId) const;
     double moveSpeed() const { return m_moveSpeed; }
+    bool checkingSpeed() const { return m_checkingSpeed; }
+    // The fastest it steers, in degrees per second: the camera's tilt limit,
+    // so a diagonal keeps its angle.
+    static constexpr int kMaxSteer = 90;
     Q_INVOKABLE void zoomBy(int delta);
 
     // Tracking on/off. Turning it on returns to the last mode used.
@@ -183,6 +204,9 @@ signals:
     void profilesChanged();
     void trackingPausedChanged();
     void moveSpeedChanged();
+    void checkingSpeedChanged();
+    // checkSpeed() finished: ok, and a sentence saying what it found.
+    void speedChecked(bool ok, const QString &message);
     void activeProfileChanged();
     void errorOccurred(const QString &message);
     // Something was changed that can be undone with undo().
@@ -237,6 +261,13 @@ private:
     double m_yaw = 0, m_pitch = 0; // SDK frame
     double m_moveSpeed = 0;
     void setMoveSpeed(double v);
+    // The last steering command sent (SDK frame, as sent), so the same one
+    // isn't sent again for every pixel the mouse moves.
+    double m_sentPitch = 0, m_sentYaw = 0;
+    bool m_checkingSpeed = false;
+    // Degrees per second as the camera should be told: corrected by the
+    // measured speedScale, at most what it accepts.
+    double toCamera(double degPerSec) const;
     bool m_trackingPaused = false;
     bool m_internalSet = false; // set() called by the app itself, not the user
     QString m_activeProfile;
@@ -248,6 +279,9 @@ private:
 
     QHash<QString, Setting> m_table;
     QVariantMap m_values;
+    QQmlPropertyMap *m_qmlValues = nullptr; // m_values, setting by setting, for QML
+    // Copies the settings that changed into m_qmlValues, then announces it.
+    void publish();
     QVariantMap m_ranges;
     double zoomMaxNow() const;
     QHash<QString, QElapsedTimer> m_touched;

@@ -54,6 +54,9 @@ private:
     Q_PROPERTY(QString newSdkVersion READ newSdkVersion NOTIFY sdkChanged)
     // Whether the preview can read the video itself, for the lower frame rates.
     Q_PROPERTY(bool directVideoAvailable READ directVideoAvailable CONSTANT)
+    // True while the computer is going to sleep and for a moment after it
+    // wakes, so the preview lets go of the camera and starts afresh.
+    Q_PROPERTY(bool systemSleeping READ systemSleeping NOTIFY systemSleepingChanged)
     // How the preview gets its video right now, for About and bug reports:
     // set by the preview ("Qt, 1080p · 60 fps", "direct, 1080p · 30 fps MJPEG"…).
     Q_PROPERTY(QString previewMethod READ previewMethod WRITE setPreviewMethod NOTIFY previewMethodChanged)
@@ -86,6 +89,7 @@ public:
     QString newSdkPath() const { return m_newSdkPath; }
     QString newSdkVersion() const { return m_newSdkVersion; }
     bool directVideoAvailable() const;
+    bool systemSleeping() const { return m_systemSleeping; }
     QString previewMethod() const { return m_previewMethod; }
     void setPreviewMethod(const QString &v);
 
@@ -117,18 +121,17 @@ public:
     Q_INVOKABLE bool adoptSdk(const QString &pathOrUrl);
     Q_INVOKABLE void openSdkFolder();
     // The sharpest smooth video format for the preview (see previewformat.hpp).
-    // choice: "" for Auto, or a key from previewChoices() such as "1920x1080@60".
+    // choice: "" for Auto, or a size and rate such as "1920x1080@60".
     Q_INVOKABLE QCameraFormat previewFormat(const QCameraDevice &device, int targetHeight, const QString &choice) const;
-    // The resolutions and frame rates this camera really offers, for the
-    // preview quality menu: [{key, label, width, height, fps}], sharpest first.
-    Q_INVOKABLE QVariantList previewChoices(const QCameraDevice &device) const;
-    // The menu a Tiny 2 would show, for the simulated camera (which has no video).
-    Q_INVOKABLE QVariantList simulatedPreviewChoices() const;
     // The quality menu's rows: one per size, with every frame rate the camera
     // lists for it: [{width, height, label, shape, note, top, rates}]. top is
     // the rate Qt runs it at; the others are read directly (directvideo.hpp).
     Q_INVOKABLE QVariantList previewRows(const QCameraDevice &device) const;
     Q_INVOKABLE QVariantList simulatedPreviewRows() const;
+    // Which other app has the camera's video open (the preview can't have it
+    // then): {app, name, obs}, or empty if none can be seen. devicePath
+    // "/dev/videoN", or empty for any camera.
+    Q_INVOKABLE QVariantMap cameraUser(const QString &devicePath) const;
     // The device file ("/dev/video0") for reading the video directly.
     Q_INVOKABLE QString devicePath(const QCameraDevice &device) const { return QString::fromUtf8(device.id()); }
     // "1080p · 60 fps", "4K · 30 fps", "1280×800 · 30 fps"…
@@ -145,6 +148,7 @@ signals:
     void notice(const QString &message);
     void error(const QString &message);
     void previewMethodChanged();
+    void systemSleepingChanged();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -169,6 +173,9 @@ private:
     bool m_reportFromFile = false;
     QString m_newSdkPath, m_newSdkVersion;
     QString m_previewMethod;
+    bool m_systemSleeping = false;
+    QTimer *m_wakeTimer = nullptr;
+    Q_SLOT void onPrepareForSleep(bool sleeping);
 };
 
 // Exposed on the session bus as io.github.Matt_B_007.Gimbot at /Gimbot.

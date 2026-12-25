@@ -375,6 +375,7 @@ bool DirectVideo::runAttempt(const QString &device, int width, int height, int f
 
     QElapsedTimer sinceFrame;
     sinceFrame.start();
+    QByteArray jpeg; // reused for every frame
     bool started = false;
     int badFrames = 0;
     while (!m_stop.load()) {
@@ -410,17 +411,20 @@ bool DirectVideo::runAttempt(const QString &device, int width, int height, int f
             const auto *data = static_cast<const char *>(dev.buffers[b.index].start);
             const qsizetype used = qsizetype(b.bytesused);
             if (fourcc == V4L2_PIX_FMT_MJPEG) {
-                const QByteArray copy(data, used); // the buffer goes straight back to the camera
+                // One copy out of the camera's buffer (with the standard
+                // tables put in if missing), so the buffer goes straight back;
+                // then it decodes straight into the video frame.
+                framedecode::copyWithTables(data, used, jpeg);
                 xioctl(dev.fd, VIDIOC_QBUF, &b);
-                const QImage img = framedecode::decodeJpeg(copy, framedecode::scaleFor(height, m_target.load()));
-                if (!img.isNull()) {
-                    frame = QVideoFrame(QVideoFrameFormat(img.size(), QVideoFrameFormat::Format_BGRX8888));
+                const int scale = framedecode::scaleFor(height, m_target.load());
+                const QSize size = framedecode::preparedSize(jpeg, scale);
+                if (size.isValid()) {
+                    frame = QVideoFrame(QVideoFrameFormat(size, QVideoFrameFormat::Format_BGRX8888));
                     if (frame.map(QVideoFrame::WriteOnly)) {
-                        const int rowBytes = std::min(int(img.bytesPerLine()), frame.bytesPerLine(0));
-                        for (int y = 0; y < img.height(); ++y)
-                            std::memcpy(frame.bits(0) + y * frame.bytesPerLine(0), img.constScanLine(y),
-                                        size_t(rowBytes));
+                        const bool ok =
+                            framedecode::decodeInto(jpeg, scale, frame.bits(0), frame.bytesPerLine(0), size);
                         frame.unmap();
+                        if (!ok) frame = {};
                     } else {
                         frame = {};
                     }

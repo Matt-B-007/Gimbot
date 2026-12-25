@@ -5,7 +5,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 import QtQuick.Window
-import QtQml.Models
 import Gimbot
 
 // Live video with double-click-to-aim, drag-to-steer, scroll-to-zoom, the framing
@@ -26,11 +25,13 @@ Rectangle {
     // Locked: double-click, drag and scroll on the picture leave the camera
     // alone (the aim pad and the keys still work).
     readonly property bool locked: Cam.values.aimLocked === true
+    readonly property bool steering: pointer.steering // for the Follow row, which hides meanwhile
     function showLockedHint() { lockedHint.opacity = 1; lockedHintTimer.restart() }
     property bool zoneEditing: false // the zone is drawn on the picture to edit
     readonly property size videoSize: direct.running ? direct.size : videoRunning ? qcam.cameraFormat.resolution : Qt.size(0, 0)
     readonly property real videoFps: direct.running ? direct.actualFps : videoRunning ? qcam.cameraFormat.maxFrameRate : 0
     readonly property bool wantVideo: root.device !== null && Cam.values.previewEnabled && !Cam.values.asleep && root.windowVisible
+                                      && !Platform.systemSleeping // let go before the computer sleeps; start afresh after
 
     // Pick the format: the user's resolution and frame rate if they chose one
     // the camera offers, otherwise the sharpest smooth one for the preview's
@@ -100,6 +101,10 @@ Rectangle {
     Connections {
         target: Cam
         function onValuesChanged() { if (root.choice !== root.appliedFor) formatTimer.restart() }
+    }
+    Connections { // after the computer wakes: start afresh (any error was from going to sleep)
+        target: Platform
+        function onSystemSleepingChanged() { if (!Platform.systemSleeping) root.retry() }
     }
     property var appliedDevice: null
     property string appliedFor: "-" // the choice last applied ("-": none yet)
@@ -208,89 +213,7 @@ Rectangle {
     }
 
     // Shown when there is no picture: what's going on, and what to do.
-    ColumnLayout {
-        id: statePanel
-        z: 3 // above the picture's click area, so its buttons can be pressed
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 480)
-        spacing: 12
-        visible: !root.videoRunning && !Cam.values.asleep
-        readonly property bool busy: root.error.length > 0
-        readonly property bool off: !Cam.values.previewEnabled
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 60
-            implicitHeight: 60
-            radius: 30
-            color: statePanel.busy ? Qt.rgba(0.984, 0.749, 0.141, 0.10) : "#1a212c"
-            border.color: statePanel.busy ? Qt.rgba(0.984, 0.749, 0.141, 0.45) : "#364459"
-            Icon {
-                anchors.centerIn: parent
-                name: statePanel.busy ? "alert" : statePanel.off ? "eye-off" : "camera"
-                color: statePanel.busy ? "#fbbf24" : "#9aa6b8"
-                size: 28
-                stroke: 1.8
-            }
-        }
-        Text {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            color: "#e8edf4"
-            font.family: Theme.displayFont
-            font.pixelSize: 22
-            text: statePanel.busy ? qsTr("Another app is using the picture")
-                : statePanel.off ? qsTr("Preview is off")
-                : Cam.simulated ? qsTr("Simulated camera, no video")
-                : root.device === null ? qsTr("Looking for the camera's video…")
-                : qsTr("Starting preview…")
-        }
-        Text {
-            Layout.fillWidth: true
-            visible: statePanel.busy || statePanel.off || Cam.simulated
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            lineHeight: 1.15
-            color: "#9aa6b8"
-            font.family: Theme.font
-            font.pixelSize: Theme.fontSize
-            text: statePanel.busy
-                ? qsTr("A video call or recording app has the camera's video, so the preview can't show it here. Tracking, aiming, zoom and presets still work.")
-                : statePanel.off ? qsTr("The camera carries on as it was: tracking, aiming, zoom and presets all still work. With the preview off, Gimbot uses less power and leaves the video free for other apps.")
-                : qsTr("Every control works; settings are kept in memory.")
-        }
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 4
-            spacing: 10
-            visible: statePanel.busy || statePanel.off
-            Btn {
-                variant: "primary"
-                glow: true
-                text: statePanel.busy ? qsTr("Try the preview again") : qsTr("Turn the preview on")
-                onClicked: {
-                    if (statePanel.off) { Cam.set("previewEnabled", true); return }
-                    root.retry()
-                }
-            }
-            Btn {
-                visible: statePanel.busy
-                variant: "ghost"
-                text: qsTr("Hide the preview")
-                onClicked: Cam.set("previewEnabled", false)
-            }
-        }
-        Text {
-            Layout.fillWidth: true
-            visible: statePanel.busy
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            color: "#9aa6b8"
-            font.family: Theme.font
-            font.pixelSize: Theme.small
-            text: qsTr("The preview comes back by itself when the other app lets go of the camera.")
-        }
-    }
+    PreviewStatePanel { id: statePanel; preview: root }
 
     // Rule-of-thirds guide.
     Item {
@@ -306,8 +229,8 @@ Rectangle {
         }
     }
 
-    // Double-click to aim; press and drag to steer like a joystick (the further
-    // you drag, the faster it moves); scroll to zoom.
+    // Double-click to aim; press and drag to steer the way you drag, at the
+    // Steering speed (Shift: a quarter); scroll to zoom.
     MouseArea {
         id: pointer
         anchors.fill: parent
@@ -319,9 +242,15 @@ Rectangle {
         property real pressX: 0
         property real pressY: 0
         property bool steering: false
-        readonly property real reach: Math.min(width, height) * 0.35 // drag this far for full speed
         property bool hintedThisPress: false
         onPressed: (mouse) => { pressX = mouse.x; pressY = mouse.y; steering = false; hintedThisPress = false }
+        property real lastDx: 0
+        property real lastDy: 0
+        function steer() { Cam.move(-lastDy, lastDx, Keyboard.shift) } // one speed, the way dragged
+        Connections { // Shift pressed or let go mid-drag
+            target: Keyboard
+            function onShiftChanged() { if (pointer.steering) pointer.steer() }
+        }
         onPositionChanged: (mouse) => {
             if (!pressed) return
             const dx = mouse.x - pressX, dy = mouse.y - pressY
@@ -332,8 +261,10 @@ Rectangle {
             }
             if (!steering) root.used()
             steering = true
-            const ease = (v) => Math.sign(v) * Math.min(1, Math.pow(Math.abs(v), 1.5)) // gentle near the start
-            Cam.move(ease(-dy / reach), ease(dx / reach))
+            Keyboard.shift = (mouse.modifiers & Qt.ShiftModifier) !== 0
+            lastDx = dx
+            lastDy = dy
+            steer()
         }
         onReleased: (mouse) => { if (steering) { steering = false; Cam.stopMove() } }
         // Double-click to point the camera there (a single click is too easy
@@ -483,7 +414,7 @@ Rectangle {
             readonly property string view: qsTr("%1° · %2×").arg([86, 78, 65][Math.max(0, Math.min(2, Cam.values.fov))])
                                                            .arg((1 + ((Cam.ranges.zoomMax || 4) - 1) * Cam.values.zoom / 100).toFixed(1))
             text: (Cam.values.mode !== 0
-                  ? qsTr("Tracking: %1").arg(["", qsTr("Group"), qsTr("Person"), qsTr("Hand"), qsTr("Whiteboard"), qsTr("Desk")][Cam.values.mode] || "")
+                  ? qsTr("Tracking: %1").arg(Names.mode(Cam.values.mode))
                   : Cam.trackingPaused ? qsTr("Tracking paused") : qsTr("Tracking off")) + "  ·  " + view
         }
         PictureNotices {
@@ -538,42 +469,7 @@ Rectangle {
                         Icon { name: "chevron-down"; size: 12; color: "#d5dce6" }
                     }
                 }
-                AbstractButton { // aiming lock
-                    id: lockBtn
-                    implicitHeight: 28
-                    implicitWidth: lockRow.implicitWidth + 18
-                    hoverEnabled: true
-                    focusPolicy: Qt.StrongFocus
-                    checkable: true
-                    checked: root.locked
-                    onClicked: Cam.set("aimLocked", !root.locked) // the setting stays the truth
-                    Accessible.name: root.locked ? qsTr("Aiming locked. Unlock") : qsTr("Lock aiming on the picture")
-                    Tip {
-                        visible: lockBtn.hovered
-                        text: root.locked ? qsTr("Unlock: double-click, drag and scroll on the picture move the camera again")
-                                          : qsTr("Lock aiming: double-click, drag and scroll on the picture won't move the camera. The aim pad and keys still work.")
-                        shortcut: "Ctrl Shift A"
-                    }
-                    background: Rectangle {
-                        radius: 14
-                        color: root.locked ? Qt.rgba(0.984, 0.749, 0.141, 0.18) : lockBtn.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
-                        border.width: lockBtn.visualFocus ? 2 : root.locked ? 1 : 0
-                        border.color: lockBtn.visualFocus ? Theme.accentText : Qt.rgba(0.984, 0.749, 0.141, 0.6)
-                    }
-                    contentItem: Row {
-                        id: lockRow
-                        spacing: 6
-                        Icon { name: root.locked ? "lock" : "unlock"; size: 14; color: root.locked ? "#fde68a" : "#e8edf4"; anchors.verticalCenter: parent.verticalCenter }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.locked ? qsTr("Aiming locked") : qsTr("Lock")
-                            color: "#e8edf4"
-                            font.family: Theme.font
-                            font.pixelSize: Theme.small
-                            font.weight: Font.Medium
-                        }
-                    }
-                }
+                PreviewLockButton { id: lockBtn; preview: root }
                 BarIcon {
                     iconName: "grid"
                     active: Cam.values.showGrid
@@ -583,41 +479,14 @@ Rectangle {
                 BarIcon {
                     iconName: Cam.values.previewEnabled ? "eye" : "eye-off"
                     active: !Cam.values.previewEnabled
-                    tip: Cam.values.previewEnabled ? qsTr("Turn the preview off (frees the camera's video for other apps)") : qsTr("Turn the preview on")
+                    tip: Cam.values.previewEnabled ? qsTr("Free the camera for other apps: turns the preview off, so a call or OBS can use the video") : qsTr("Turn the preview on")
                     onClicked: Cam.set("previewEnabled", !Cam.values.previewEnabled)
                 }
             }
         }
     }
 
-    StyledMenu {
-        id: qualityMenu
-        // Auto first, then each size the camera offers with its frame
-        // rates as buttons, grouped 16:9, then 4:3.
-        Instantiator {
-            model: root.menuRows
-            delegate: MenuEntry {
-                required property var modelData
-                readonly property bool isChoice: modelData.kind === "choice"
-                readonly property bool isRates: modelData.kind === "rates"
-                kind: modelData.kind
-                text: modelData.label
-                note: modelData.note
-                showCheck: true
-                rates: isRates ? modelData.rates : []
-                columns: isRates ? root.rateColumns : []
-                // The rate in use in this row, if the choice is this size.
-                selectedRate: isRates && root.picked !== null && root.picked.w === modelData.width && root.picked.h === modelData.height ? root.picked.fps : 0
-                selected: isChoice ? root.choice === modelData.key : isRates && selectedRate > 0
-                labelWidth: isRates ? 84 : 150
-                enabled: isChoice || isRates
-                onTriggered: if (isChoice) Cam.set("previewChoice", modelData.key)
-                onRateChosen: (fps) => Cam.set("previewChoice", modelData.width + "x" + modelData.height + "@" + fps)
-            }
-            onObjectAdded: (index, object) => qualityMenu.insertItem(index, object)
-            onObjectRemoved: (index, object) => qualityMenu.removeItem(object)
-        }
-    }
+    PreviewQualityMenu { id: qualityMenu; preview: root }
 
     // Asleep: wake it, and choose what the camera shows meanwhile.
     Rectangle {
@@ -673,54 +542,7 @@ Rectangle {
             }
         }
     }
-    Rectangle {
-        // Floating tracking-mode dock, labelled "Follow". Choosing a mode
-        // turns tracking on; the Tracking switch turns it off. While off,
-        // the mode it will use is shown faded.
-        id: dockBox
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
-        visible: !Cam.values.asleep && !pointer.steering && !root.zoneEditing
-        implicitWidth: dockRow.implicitWidth + 6
-        implicitHeight: dock.implicitHeight
-        radius: height / 2
-        color: Theme.overlay
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.1)
-        Row {
-            id: dockRow
-            x: 2
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                leftPadding: 14
-                rightPadding: 2
-                text: qsTr("Follow")
-                color: "#9aa6b8"
-                font.family: Theme.font
-                font.pixelSize: Theme.fontSize - 1
-                font.weight: Font.Medium
-            }
-            Segmented {
-                id: dock
-                onVideo: true
-                pill: true
-                itemHeight: 38
-                color: "transparent" // the box around it is the background
-                border.width: 0
-                readonly property var modes: [2, 1, 3, 5, 4]
-                readonly property bool on: Cam.values.mode !== 0
-                options: [qsTr("Person"), qsTr("Group"), qsTr("Hand"), qsTr("Desk"), qsTr("Whiteboard")]
-                tips: [qsTr("Follow one person"), qsTr("Keep everyone in the picture"), qsTr("Follow your raised hand"),
-                       qsTr("Look down at your desk"), qsTr("Frame a whiteboard")]
-                accessibleName: qsTr("Follow: tracking mode")
-                currentIndex: modes.indexOf(on ? Cam.values.mode : Cam.values.lastTrackingMode)
-                opacity: on ? 1 : 0.72
-                onActivated: (i) => Cam.set("mode", modes[i])
-                enabled: Cam.connected
-            }
-        }
-    }
+    PreviewDock { id: dockBox; preview: root }
 
     component BarIcon: AbstractButton {
         id: bi

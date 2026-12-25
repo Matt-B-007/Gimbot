@@ -4,6 +4,7 @@
 
 #include <QVideoFrameFormat>
 
+#include "camerauser.hpp"
 #include "controller.hpp"
 #include "crashlog.hpp"
 #include "directvideo.hpp"
@@ -23,6 +24,8 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QHash>
 #include <QIcon>
 #include <QMenu>
 #include <QPalette>
@@ -56,7 +59,36 @@ QString markerPath()
 
 Platform::Platform(Controller *cam, Updater *updater, const QString &repo, QObject *parent)
     : QObject(parent), m_cam(cam), m_updater(updater), m_repo(repo)
-{}
+{
+    // Laptop sleep: logind says before the computer sleeps and after it
+    // wakes. The camera's video doesn't survive it, so the preview stops
+    // first and starts afresh once USB has settled.
+    m_wakeTimer = new QTimer(this);
+    m_wakeTimer->setSingleShot(true);
+    m_wakeTimer->setInterval(2500);
+    connect(m_wakeTimer, &QTimer::timeout, this, [this] {
+        m_systemSleeping = false;
+        emit systemSleepingChanged();
+    });
+    QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"),
+                                         QStringLiteral("/org/freedesktop/login1"),
+                                         QStringLiteral("org.freedesktop.login1.Manager"),
+                                         QStringLiteral("PrepareForSleep"), this, SLOT(onPrepareForSleep(bool)));
+}
+
+void Platform::onPrepareForSleep(bool sleeping)
+{
+    qInfo() << (sleeping ? "The computer is going to sleep" : "The computer woke up");
+    if (sleeping) {
+        m_wakeTimer->stop();
+        if (!m_systemSleeping) {
+            m_systemSleeping = true;
+            emit systemSleepingChanged();
+        }
+    } else {
+        m_wakeTimer->start();
+    }
+}
 
 Platform::~Platform()
 {
@@ -394,6 +426,7 @@ void Platform::rebuildMenu()
         if (m_cam->trackingPaused()) m_menu->addAction(tr("Resume tracking"), m_cam, &Controller::resumeTracking);
         auto *track = m_menu->addMenu(tr("Tracking mode"));
         auto *group = new QActionGroup(track);
+        // The same names and order as the Follow row (qml/Names.qml).
         const QList<QPair<QString, int>> modes = {
             {tr("Person"), 2}, {tr("Group"), 1}, {tr("Hand"), 3}, {tr("Desk"), 5}, {tr("Whiteboard"), 4}};
         const int shown = mode != 0 ? mode : v.value("lastTrackingMode").toInt();
@@ -407,6 +440,12 @@ void Platform::rebuildMenu()
         auto *sleep = m_menu->addAction(tr("Camera asleep"), this, [this, asleep] { m_cam->set("asleep", !asleep); });
         sleep->setCheckable(true);
         sleep->setChecked(asleep);
+        // The preview off: the camera's video is free for a call or OBS.
+        const bool free = !v.value("previewEnabled", true).toBool();
+        auto *freeCam = m_menu->addAction(tr("Free the camera for other apps"), this,
+                                          [this, free] { m_cam->set("previewEnabled", free); });
+        freeCam->setCheckable(true);
+        freeCam->setChecked(free);
         m_menu->addSeparator();
         const auto presets = m_cam->presets();
         if (!presets.isEmpty()) {
@@ -660,29 +699,6 @@ QCameraFormat Platform::previewFormat(const QCameraDevice &device, int targetHei
     return all[i];
 }
 
-static QVariantList choiceList(const std::vector<preview::Format> &formats, const Platform *p)
-{
-    QVariantList out;
-    for (const auto &c : preview::choices(formats)) {
-        QVariantMap m;
-        m["key"] = QStringLiteral("%1x%2@%3").arg(c.width).arg(c.height).arg(c.fps);
-        m["label"] = p->formatLabel(c.width, c.height, c.fps);
-        m["width"] = c.width;
-        m["height"] = c.height;
-        m["fps"] = c.fps;
-        m["shape"] = int(c.shape);
-        switch (c.note) {
-        case preview::Note::Sharpest: m["note"] = Platform::tr("sharpest"); break;
-        case preview::Note::Smoothest: m["note"] = Platform::tr("smoothest"); break;
-        case preview::Note::Lighter: m["note"] = Platform::tr("lighter on your computer"); break;
-        case preview::Note::Lightest: m["note"] = Platform::tr("lightest"); break;
-        case preview::Note::None: m["note"] = QString(); break;
-        }
-        out << m;
-    }
-    return out;
-}
-
 static QString noteText(preview::Note note)
 {
     switch (note) {
@@ -708,6 +724,20 @@ static QVariantList rowList(const std::vector<preview::Format> &formats, const s
             {"rates", rates}};
     }
     return out;
+}
+
+QVariantMap Platform::cameraUser(const QString &devicePath) const
+{
+    QStringList paths;
+    if (devicePath.startsWith(QLatin1String("/dev/video"))) {
+        paths << devicePath;
+    } else {
+        const auto names = QDir(QStringLiteral("/dev")).entryList({QStringLiteral("video*")}, QDir::System);
+        for (const auto &n : names) paths << QStringLiteral("/dev/") + n;
+    }
+    const QString app = camerauser::programUsing(paths);
+    if (app.isEmpty()) return {};
+    return {{"app", app}, {"name", camerauser::friendlyName(app)}, {"obs", app == QLatin1String("obs")}};
 }
 
 QVariantList Platform::previewRows(const QCameraDevice &device) const
@@ -737,16 +767,6 @@ void Platform::setPreviewMethod(const QString &v)
     m_previewMethod = v;
     if (!v.isEmpty()) qInfo().noquote() << "Preview:" << v;
     emit previewMethodChanged();
-}
-
-QVariantList Platform::previewChoices(const QCameraDevice &device) const
-{
-    return choiceList(formatsOf(device.videoFormats()), this);
-}
-
-QVariantList Platform::simulatedPreviewChoices() const
-{
-    return choiceList(preview::tiny2Formats(), this);
 }
 
 QString Platform::formatLabel(int width, int height, int fps) const

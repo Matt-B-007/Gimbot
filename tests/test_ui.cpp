@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Tests for the parts of the desktop app that need Qt GUI: the theme's
 // contrast, the tray icon states and report redaction.
+#include "camerauser.hpp"
 #include "directvideo.hpp"
 #include "framedecode.hpp"
 #include "redact.hpp"
@@ -11,9 +12,11 @@
 #include <QGuiApplication>
 #include <QImageWriter>
 #include <QMetaProperty>
+#include <QProcess>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QSignalSpy>
+#include <QTemporaryFile>
 #include <QtTest>
 
 #include <cmath>
@@ -174,6 +177,25 @@ private slots:
         QCOMPARE(full.size(), QSize(64, 48));
         QCOMPARE(full.format(), QImage::Format_RGB32);
         QVERIFY(qAbs(qRed(full.pixel(40, 10)) - 160) < 12);
+        // The camera's path: one copy with the tables put in, then decoded
+        // straight into a frame's memory, the same picture as decodeJpeg.
+        QByteArray prepared;
+        framedecode::copyWithTables(stripped.constData(), stripped.size(), prepared);
+        QCOMPARE(prepared, fixed);
+        framedecode::copyWithTables(jpeg.constData(), jpeg.size(), prepared); // has tables: a plain copy
+        QCOMPARE(prepared, jpeg);
+        framedecode::copyWithTables(stripped.constData(), stripped.size(), prepared);
+        const QSize half = framedecode::preparedSize(prepared, 2);
+        QCOMPARE(half, QSize(32, 24));
+        QByteArray mem(half.height() * 160, '\0'); // rows wider than the picture, like a video frame's
+        bool inPlace = false;
+        QVERIFY(framedecode::decodeInto(prepared, 2, reinterpret_cast<uchar *>(mem.data()), 160, half, &inPlace));
+        QVERIFY(inPlace); // no second copy
+        const QImage ref = framedecode::decodeJpeg(stripped, 2);
+        for (int y = 0; y < half.height(); ++y)
+            QCOMPARE(QByteArray(mem.constData() + y * 160, half.width() * 4),
+                     QByteArray(reinterpret_cast<const char *>(ref.constScanLine(y)), half.width() * 4));
+        QVERIFY(!framedecode::decodeInto(QByteArray("nope"), 1, reinterpret_cast<uchar *>(mem.data()), 160, half));
         // Shrunk while decoding, for a small window.
         QCOMPARE(framedecode::decodeJpeg(stripped, 2).size(), QSize(32, 24));
         QCOMPARE(framedecode::scaleFor(2160, 700), 2);
@@ -221,6 +243,25 @@ private slots:
         QVERIFY(directvideo::modes(QStringLiteral("/nowhere")).empty());
     }
 
+    // "OBS is using the camera": finds another program holding a file open
+    // (a stand-in for /dev/video0) and gives its familiar name.
+    void cameraUser()
+    {
+        QTemporaryFile f;
+        QVERIFY(f.open());
+        const QString path = QFileInfo(f.fileName()).canonicalFilePath();
+        QVERIFY(camerauser::programUsing({path}).isEmpty()); // only this test has it: not counted
+        QProcess holder;
+        holder.start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), QStringLiteral("exec sleep 30 < \"$0\""), path});
+        QVERIFY(holder.waitForStarted());
+        QTRY_COMPARE(camerauser::programUsing({path}), QStringLiteral("sleep"));
+        holder.kill();
+        holder.waitForFinished();
+        QVERIFY(camerauser::programUsing({path}).isEmpty());
+        QCOMPARE(camerauser::friendlyName(QStringLiteral("obs")), QStringLiteral("OBS Studio"));
+        QCOMPARE(camerauser::friendlyName(QStringLiteral("someapp")), QStringLiteral("someapp"));
+    }
+
     void redaction_data()
     {
         QTest::addColumn<QString>("in");
@@ -233,6 +274,11 @@ private slots:
         QTest::newRow("user inside a word stays") << "mattress" << "mattress";
         QTest::newRow("host") << "Hostname: cachy-desk" << "Hostname: <host>";
         QTest::newRow("ipv4") << "connect to 192.168.1.20:8080 failed" << "connect to <ip>:8080 failed";
+        // A camera's firmware number looks like an address; it's a version.
+        QTest::newRow("firmware") << "Camera: OBSBOT Tiny 2, firmware 6.2.0.3"
+                                  << "Camera: OBSBOT Tiny 2, firmware 6.2.0.3";
+        QTest::newRow("firmware in the log")
+            << "Opened \"OBSBOT Tiny 2\" firmware \"6.2.0.3\"" << "Opened \"OBSBOT Tiny 2\" firmware \"6.2.0.3\"";
         QTest::newRow("ipv6") << "resolved to 2606:4700:4700::1111" << "resolved to <ip>";
         QTest::newRow("ipv6 link-local") << "fe80::1c2b:3aff:fe4d%wlan0 up" << "<ip> up";
         QTest::newRow("mac") << "usb0 at 3c:22:fb:01:ab:9e" << "usb0 at <mac>";

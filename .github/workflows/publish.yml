@@ -218,7 +218,10 @@ jobs:
           echo "draft=$tag" >> "$GITHUB_ENV"
           # Every file must be on the draft before it goes public.
           for f in dist/*; do
-            gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx "$(basename "$f")" \
+            # grep reads from < <(…), not a pipe: with pipefail, grep -q
+            # stopping early could fail gh on the closed pipe and make a good
+            # upload look missing. If gh itself fails, nothing matches: still an error.
+            grep -qx "$(basename "$f")" < <(gh release view "$tag" --json assets --jq '.assets[].name') \
               || { echo "::error::$(basename "$f") didn't upload"; exit 1; }
           done
           gh release edit "$tag" --draft=false
@@ -245,14 +248,14 @@ jobs:
           echo "attached=${others[*]##*/}" >> "$GITHUB_ENV"
           gh release upload "$tag" --clobber "${others[@]}"
           for f in "${others[@]}"; do
-            if ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx "$(basename "$f")"; then
+            if ! grep -qx "$(basename "$f")" < <(gh release view "$tag" --json assets --jq '.assets[].name'); then
               echo "::error::$(basename "$f") didn't upload"
               exit 1
             fi
           done
           echo "attached=${others[*]##*/} SHA256SUMS.minisig" >> "$GITHUB_ENV"
           gh release upload "$tag" --clobber dist/SHA256SUMS.minisig
-          if ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx SHA256SUMS.minisig; then
+          if ! grep -qx SHA256SUMS.minisig < <(gh release view "$tag" --json assets --jq '.assets[].name'); then
             echo "::error::SHA256SUMS.minisig didn't upload"
             exit 1
           fi

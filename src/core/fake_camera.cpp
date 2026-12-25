@@ -100,8 +100,12 @@ public:
         std::lock_guard<std::mutex> l(m_);
         if (fail_) return false;
         integrate();
-        pitchSpeed_ = pitchSpeed;
-        yawSpeed_ = yawSpeed;
+        // GIMBOT_FAKE_SPEED=2 makes the simulated gimbal turn twice as fast
+        // as asked, like a camera whose speed units differ (tests the speed check).
+        const char *f = std::getenv("GIMBOT_FAKE_SPEED");
+        const double factor = f ? std::atof(f) : 1.0;
+        pitchSpeed_ = pitchSpeed * factor;
+        yawSpeed_ = yawSpeed * factor;
         return true;
     }
     bool moveTo(float pitch, float yaw, float speed = 0) override

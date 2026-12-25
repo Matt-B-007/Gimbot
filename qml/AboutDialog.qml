@@ -42,27 +42,17 @@ Sheet {
             font.pixelSize: Theme.fontSize - 1
             lineHeight: 1.2
         }
-        GridLayout {
+        // Plain rows (not a grid filled by a list): the values change while the
+        // dialog is open, and a rebuilt list inside a grid crashed Qt 6.4.
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.topMargin: 10
-            columns: 2
-            columnSpacing: 16
-            rowSpacing: 6
-            Repeater {
-                model: [qsTr("OBSBOT SDK"), Platform.sdkVersion, qsTr("Qt"), Platform.qtVersion,
-                        qsTr("KDE integration"), Platform.kdeIntegration ? qsTr("Yes") : qsTr("No"),
-                        qsTr("Camera firmware"), Cam.connected ? Cam.firmware : "—", qsTr("License"), "MIT"]
-                Text {
-                    required property int index
-                    required property string modelData
-                    text: modelData
-                    color: index % 2 === 0 ? Theme.textMuted : Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.small + 1
-                    Layout.fillWidth: index % 2 === 1
-                    elide: Text.ElideRight
-                }
-            }
+            spacing: 6
+            InfoLine { label: qsTr("OBSBOT SDK"); value: Platform.sdkVersion }
+            InfoLine { label: qsTr("Qt"); value: Platform.qtVersion }
+            InfoLine { label: qsTr("KDE integration"); value: Platform.kdeIntegration ? qsTr("Yes") : qsTr("No") }
+            InfoLine { label: qsTr("Camera firmware"); value: Cam.connected ? Cam.firmware : "—" }
+            InfoLine { label: qsTr("License"); value: "MIT" }
         }
         Text { // how the preview gets its video: a plain line, as it changes while open
             Layout.fillWidth: true
@@ -88,4 +78,27 @@ Sheet {
         Item { Layout.fillWidth: true },
         Btn { text: qsTr("Close"); variant: "primary"; onClicked: root.close() }
     ]
+
+    component InfoLine: RowLayout {
+        id: line
+        property string label: ""
+        property string value: ""
+        Layout.fillWidth: true
+        spacing: 16
+        Text {
+            text: line.label
+            Layout.preferredWidth: 130
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: Theme.small + 1
+        }
+        Text {
+            text: line.value
+            Layout.fillWidth: true
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: Theme.small + 1
+            elide: Text.ElideRight
+        }
+    }
 }

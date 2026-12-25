@@ -62,8 +62,8 @@ private slots:
         }
     }
 
-    // The circle aim pad: still in the middle, faster further out, full speed
-    // at and past the edge, always in the direction dragged.
+    // The circle aim pad gives a direction only (one speed for the whole
+    // dial): still in the middle, otherwise length 1 in the direction dragged.
     void aimPadSpeed()
     {
         auto s = t2::view::padSpeed(2, 1, 60); // inside the dead zone
@@ -73,15 +73,20 @@ private slots:
         QVERIFY(qAbs(s.up - 1) < 1e-9 && qAbs(s.right) < 1e-9);
         s = t2::view::padSpeed(0, 200, 60); // far past the bottom edge
         QVERIFY(qAbs(s.up + 1) < 1e-9);
-        const auto half = t2::view::padSpeed(30, 0, 60);
-        const auto most = t2::view::padSpeed(50, 0, 60);
-        QVERIFY(half.right > 0 && half.right < most.right && most.right < 1);
-        QVERIFY(half.right < 0.5); // eased: half way is less than half speed
+        // A short push is as fast as a long one.
+        const auto near = t2::view::padSpeed(6, 0, 60);
+        const auto far = t2::view::padSpeed(50, 0, 60);
+        QVERIFY(qAbs(near.right - 1) < 1e-9 && qAbs(far.right - 1) < 1e-9);
         // Diagonal: equal parts up and right, never more than full speed.
         s = t2::view::padSpeed(100, -100, 60);
         QVERIFY(qAbs(s.up - s.right) < 1e-9);
         QVERIFY(qAbs(std::hypot(s.up, s.right) - 1) < 1e-9);
         QCOMPARE(t2::view::padSpeed(10, 10, 0).up, 0.0); // no size, no movement
+        // Zoomed in, steering slows so the picture moves at the same pace.
+        QCOMPARE(t2::view::zoomSlowdown(0, 0), 1.0);
+        const double at4x = t2::view::zoomSlowdown(0, 100);
+        QVERIFY(at4x > 0.2 && at4x < 0.3); // about a quarter (angles aren't quite linear)
+        QVERIFY(t2::view::zoomSlowdown(0, 50) > at4x);
     }
 
     void trackingAndZoom()

@@ -13,12 +13,13 @@ Sheet {
     readonly property var groups: [
         { name: qsTr("Mouse"), keys: [
             [qsTr("Double-click"), qsTr("Point the camera at that spot in the picture")],
-            [qsTr("Drag"), qsTr("Steer from the picture; the further you drag, the faster")],
+            [qsTr("Drag"), qsTr("Steer from the picture, at the Steering speed, the way you drag")],
+            [qsTr("Shift + drag"), qsTr("Fine moves: a quarter of the speed (the dial and arrow keys too)")],
             [qsTr("Scroll"), qsTr("Zoom in and out on the picture")],
             [qsTr("Right-click a preset"), qsTr("Update, rename, start here or delete it (or use its ⋯)")],
             [qsTr("Drag a preset"), qsTr("Put the presets in a different order")] ] },
         { name: qsTr("Keyboard"), keys: [
-            ["↑ ↓ ← →", qsTr("Move the camera (hold)")],
+            ["↑ ↓ ← →", qsTr("Move the camera (hold; two keys go diagonally)")],
             ["Home", qsTr("Point straight ahead")],
             ["+  −", qsTr("Zoom in and out")],
             ["Ctrl T", qsTr("Tracking on or off")],

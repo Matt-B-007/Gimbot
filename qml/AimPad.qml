@@ -3,10 +3,10 @@ import QtQuick
 import QtQuick.Controls
 import Gimbot
 
-// The circle aim pad: drag the knob any way and the camera moves that way,
-// slowly near the middle and fast at the edge. Let go and it springs back
-// and stops. The arrow keys are the page's own (the same eased movement
-// wherever the focus is); Home recentres.
+// The circle aim pad: drag the knob any way and the camera moves that way at
+// the Steering speed, the same anywhere on the dial (Shift: a quarter). Let
+// go and it springs back and stops. The arrow keys are the page's own (the
+// same speed wherever the focus is); Home recentres.
 Control {
     id: root
     property bool usable: true
@@ -24,10 +24,10 @@ Control {
     Accessible.name: qsTr("Aim the camera: drag in any direction, or hold the arrow keys")
 
     function steer() {
-        // Past the edge the knob stays on the rim; the speed is full anyway.
+        // Past the edge the knob stays on the rim.
         const len = Math.hypot(knobX, knobY), max = radius - knobSize / 2
         if (len > max) { knobX = knobX / len * max; knobY = knobY / len * max }
-        if (usable) Cam.movePad(knobX, knobY, max)
+        if (usable) Cam.movePad(knobX, knobY, max, Keyboard.shift)
     }
     function release() {
         dragging = false
@@ -94,8 +94,15 @@ Control {
         enabled: root.usable
         preventStealing: true // or the page's scrolling takes an up-and-down drag
         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        onPressed: (m) => { root.forceActiveFocus(); root.dragging = true; root.knobX = m.x - width / 2; root.knobY = m.y - height / 2; root.steer() }
-        onPositionChanged: (m) => { if (!root.dragging) return; root.knobX = m.x - width / 2; root.knobY = m.y - height / 2; root.steer() }
+        onPressed: (m) => {
+            Keyboard.shift = (m.modifiers & Qt.ShiftModifier) !== 0
+            root.forceActiveFocus(); root.dragging = true; root.knobX = m.x - width / 2; root.knobY = m.y - height / 2; root.steer()
+        }
+        onPositionChanged: (m) => {
+            if (!root.dragging) return
+            Keyboard.shift = (m.modifiers & Qt.ShiftModifier) !== 0
+            root.knobX = m.x - width / 2; root.knobY = m.y - height / 2; root.steer()
+        }
         onReleased: root.release()
         onCanceled: root.release()
     }
@@ -104,7 +111,12 @@ Control {
     HoverHandler { id: padHover }
     Tip {
         visible: padHover.hovered && !root.dragging && root.usable
-        text: qsTr("Drag the circle: the further, the faster, up to %1°/s. Let go to stop.").arg(Cam.values.gimbalSpeed)
+        text: qsTr("Drag the circle any way: the camera turns that way at %1°/s (Steering speed). Hold Shift for fine moves. Let go to stop.")
+                  .arg(Math.min(90, Cam.values.gimbalSpeed))
+    }
+    Connections { // Shift pressed or let go mid-drag
+        target: Keyboard
+        function onShiftChanged() { if (root.dragging) root.steer() }
     }
     Keys.onPressed: (e) => {
         if (root.usable && e.key === Qt.Key_Home) { Cam.recenter(); e.accepted = true }

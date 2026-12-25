@@ -163,13 +163,18 @@ Offset offsetFromPicture(double x, double y, int fov, int zoomPercent, double zo
 void pictureFromOffset(const Offset &o, int fov, int zoomPercent, double &x, double &y, double zoomMax = 4.0);
 
 // The circle aim pad: a knob dragged (dx, dy) pixels from the centre of a pad
-// with the given radius gives a speed for each direction, -1..1. A little
-// dead zone in the middle; it eases in so small drags are gentle; beyond the
-// edge it's simply full speed in that direction.
+// with the given radius gives only a direction (up and right, together of
+// length 1). Every steering control moves at one speed, the Steering speed:
+// the dial picks the way, not how fast. A small dead zone in the middle means
+// a click on the knob doesn't move the camera.
 struct PadSpeed {
     double up = 0, right = 0;
 };
 PadSpeed padSpeed(double dx, double dy, double radius);
+
+// How much slower to steer at this zoom so the picture moves across the
+// screen at the same pace as zoomed out: 1 at no zoom, 1/4 at 4x.
+double zoomSlowdown(int fov, int zoomPercent, double zoomMax = 4.0);
 } // namespace view
 
 // How fast the gimbal glides to a new position. Fast = the camera's own

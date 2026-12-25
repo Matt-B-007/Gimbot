@@ -11,7 +11,7 @@ Popup {
     property int step: 0
     readonly property var steps: [
         { target: "tracking", title: qsTr("Tracking"),
-          text: qsTr("This switch turns tracking on and off. Pick what to track (Person, Group, Hand…) on the bar at the bottom of the picture.") },
+          text: qsTr("This switch turns tracking on and off. Pick what to follow (Person, Group, Hand…), or Off, on the bar at the bottom of the picture.") },
         { target: "preview", title: qsTr("Point the camera"),
           text: qsTr("Double-click anywhere in the picture to point the camera there. Press and drag to steer, scroll to zoom. The arrow keys work too.") },
         { target: "presets", title: qsTr("Presets"),

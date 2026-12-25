@@ -17,7 +17,6 @@ ColumnLayout {
 
     readonly property var v: Cam.values
     readonly property var wbNames: [qsTr("Auto"), qsTr("Daylight"), qsTr("Cloudy"), qsTr("Indoor"), qsTr("Fluorescent"), qsTr("Manual")]
-    readonly property var modeNames: ["", qsTr("Group"), qsTr("Person"), qsTr("Hand"), qsTr("Whiteboard"), qsTr("Desk")]
 
     // One notice per kind, in a fixed list: each shows or hides itself. (A
     // list rebuilt on every camera update would remake the notices while
@@ -35,7 +34,7 @@ ColumnLayout {
                      detail: !first ? "" : v.autoResume ? qsTr("It resumes by itself after %1 s, or press Resume now.").arg(v.autoResumeSeconds)
                                                         : qsTr("Press Resume, or let it resume by itself: Settings › Tracking."),
                      action: qsTr("Resume"),
-                     tip: qsTr("Track as %1 again (Ctrl+T)").arg(modeNames[v.lastTrackingMode] || qsTr("Person")), run: () => Cam.resumeTracking() }
+                     tip: qsTr("Track as %1 again (Ctrl+T)").arg(Names.mode(v.lastTrackingMode) || Names.mode(2)), run: () => Cam.resumeTracking() }
         }
         case "profile": return { on: Cam.activeProfile.length > 0, warn: false, text: qsTr("Profile: %1").arg(Cam.activeProfile), action: "",
                                  tip: qsTr("Change any setting to leave the profile"), run: null }

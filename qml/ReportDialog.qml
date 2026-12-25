@@ -16,9 +16,29 @@ Sheet {
     property bool warnOnOpen: false // screenshots
     function showGithubWarning() { warnOnOpen = true; githubWarning.visible = true }
 
-    onOpened: { summary.text = ""; what.text = ""; githubWarning.visible = warnOnOpen; warnOnOpen = false; details.text = Platform.diagnostics(serialBox.checked) }
+    onOpened: { summary.text = ""; what.text = ""; nudged = false; githubWarning.visible = warnOnOpen; warnOnOpen = false; details.text = Platform.diagnostics(serialBox.checked) }
+
+    // A report without a word about what happened can't be acted on: the
+    // first try asks for a line; trying again sends it as it is.
+    readonly property bool described: summary.text.trim().length > 0 || what.text.trim().length > 0
+    property bool nudged: false
+    function ready() {
+        if (described || nudged) return true
+        nudged = true
+        summary.forceActiveFocus()
+        return false
+    }
 
     Field { id: summary; Layout.fillWidth: true; placeholderText: qsTr("Short summary, e.g. “Zoom slider does nothing”") }
+    Text {
+        visible: root.nudged && !root.described
+        Layout.fillWidth: true
+        text: qsTr("Please add a line about what happened: it's what makes a report useful. Press the button again to send it as it is.")
+        color: Theme.warning
+        font.family: Theme.font
+        font.pixelSize: Theme.small + 1
+        wrapMode: Text.WordWrap
+    }
 
     TextArea {
         id: what
@@ -133,6 +153,7 @@ Sheet {
                     iconName: "external"
                     variant: "primary"
                     onClicked: {
+                        if (!root.ready()) { githubWarning.visible = false; return }
                         if (Platform.openIssue(summary.text, what.text, serialBox.checked)) {
                             root.done(qsTr("Report saved. Attach %1 to the issue.").arg(Platform.lastReport.split("/").pop()))
                             Platform.showSavedReport()
@@ -161,6 +182,7 @@ Sheet {
             text: qsTr("Copy report")
             iconName: "copy"
             onClicked: {
+                if (!root.ready()) return
                 Platform.copyToClipboard(Platform.reportText(summary.text, what.text, serialBox.checked))
                 root.done(qsTr("Report copied"))
             }
@@ -172,6 +194,7 @@ Sheet {
             variant: "primary"
             glow: true // the screen's one main action
             onClicked: {
+                if (!root.ready()) return
                 const path = Platform.saveReport(summary.text, what.text, serialBox.checked)
                 if (path.length > 0) {
                     root.done(qsTr("Report saved to %1").arg(path.replace(/^.*\/(Downloads|[^/]+)\//, "$1/")))
