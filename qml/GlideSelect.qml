@@ -6,12 +6,12 @@ import Gimbot
 // double-click aiming, Recenter). Each choice shows its speed.
 Select {
     id: root
-    readonly property var names: [qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")]
     function speedText(i) {
-        const v = Cam.glideSpeedFor(i)
+        void (Cam.maxSpeed) // a slow camera can't reach them all
+        const v = Cam.shownSpeed(Cam.glideSpeedFor(i))
         return v > 0 ? qsTr("%1°/s").arg(v) : qsTr("top speed")
     }
-    model: [0, 1, 2, 3].map((i) => qsTr("%1 · %2").arg(names[i]).arg(speedText(i)))
+    model: [0, 1, 2, 3].map((i) => qsTr("%1 · %2").arg(Names.presetSpeeds[i]).arg(speedText(i)))
     readonly property int wanted: Math.max(0, Math.min(3, Cam.values.smoothness))
     Binding { target: root; property: "currentIndex"; value: root.wanted }
     onCurrentIndexChanged: if (currentIndex !== wanted) currentIndex = wanted

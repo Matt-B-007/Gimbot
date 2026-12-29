@@ -27,7 +27,7 @@ Sheet {
             ["Ctrl 1–3", qsTr("Go to a preset")],
             ["Ctrl Shift A", qsTr("Lock or unlock aiming on the picture (or its Lock button)")] ] },
         { name: qsTr("App"), keys: [
-            ["Ctrl K", qsTr("Search all commands")],
+            ["Ctrl K", qsTr("Search commands and settings")],
             ["Ctrl ,", qsTr("Settings")],
             ["?", qsTr("This page")],
             ["Esc", qsTr("Close / back")],

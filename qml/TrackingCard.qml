@@ -4,15 +4,20 @@ import QtQuick
 import QtQuick.Layouts
 import Gimbot
 
-// Tracking on/off, framing, field of view, and (under More) follow style and auto
-// zoom, with a link to the rest in Settings › Tracking.
+// Everything about tracking in one card: on/off, what to follow (the Follow
+// row on the picture is the quick way to the same choice), framing, field of
+// view, and (under More) follow style and auto zoom, with a link to the rest
+// in Settings › Tracking.
 Card {
     id: root
     title: qsTr("Tracking")
     moreKey: "moreTracking"
+    flashKey: "tracking"
     signal openTrackingSettings()
 
     readonly property var v: Cam.values
+    // How the search (Ctrl+K) finds what's only here, not in Settings too.
+    readonly property var searchNames: [{ title: qsTr("Field of view"), about: qsTr("image wide narrow angle") }]
     readonly property bool on: v.mode !== 0
     // The mode the switch shows/uses: the current one, or the one it will turn on.
     readonly property int shownMode: on ? v.mode : v.lastTrackingMode
@@ -30,11 +35,27 @@ Card {
         checked: root.on || root.paused
         enabled: root.usable
         accessibleName: qsTr("Tracking")
-        tip: root.paused ? qsTr("Paused because you moved the camera. Switch off to stop tracking (Ctrl+T resumes).")
+        tip: root.paused ? qsTr("Paused while the camera stays where you put it. Switch off to stop tracking (Ctrl+T resumes).")
            : root.on ? qsTr("Turn tracking off (Ctrl+T)") : qsTr("Turn tracking on in %1 mode (Ctrl+T)").arg(Names.mode(root.shownMode))
         onToggled: Cam.setTracking(checked)
     }
 
+    ColumnLayout {
+        spacing: 8
+        Layout.fillWidth: true
+        Caption { text: qsTr("Follow") }
+        Segmented {
+            Layout.fillWidth: true
+            stretch: true
+            options: Names.followOrder.map((m) => Names.mode(m))
+            tips: Names.followOrder.map((m) => Names.modeTips[m])
+            accessibleName: qsTr("What to follow")
+            // Nothing is marked while tracking is off, as on the picture.
+            currentIndex: root.on || root.paused ? Names.followOrder.indexOf(root.shownMode) : -1
+            enabled: root.usable
+            onActivated: (i) => Cam.set("mode", Names.followOrder[i])
+        }
+    }
     ColumnLayout {
         spacing: 8
         Layout.fillWidth: true
@@ -47,14 +68,12 @@ Card {
             accessibleName: qsTr("Framing")
             currentIndex: root.shownMode === 2 ? root.v.framing : -1
             enabled: root.usable && root.shownMode === 2
-            opacity: enabled ? 1 : 0.5
             onActivated: (i) => Cam.set("framing", i)
-            Flash { key: "framing" }
         }
         Text { // said on screen, not hidden in a tip: it's why the buttons are grey
             visible: root.shownMode !== 2
             Layout.fillWidth: true
-            text: qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
+            text: qsTr("Only when following a Person.")
             color: Theme.textMuted
             font.family: Theme.font
             font.pixelSize: Theme.small
@@ -64,17 +83,16 @@ Card {
     ColumnLayout {
         spacing: 8
         Layout.fillWidth: true
-        Caption { text: qsTr("Field of view"); everyApp: true; tip: qsTr("Also in Settings › Camera › Image.") }
+        Caption { text: qsTr("Field of view"); everyApp: true }
         Segmented {
             Layout.fillWidth: true
             stretch: true
-            options: [qsTr("Wide 86°"), qsTr("Medium 78°"), qsTr("Narrow 65°")]
+            options: Names.fovs
             tips: [qsTr("Shows the most of the room"), qsTr("A little tighter"), qsTr("Tightest view, less background")]
             accessibleName: qsTr("Field of view")
             currentIndex: root.v.fov
             enabled: root.usable
             onActivated: (i) => Cam.set("fov", i)
-            Flash { key: "fov" }
         }
     }
 
@@ -92,7 +110,6 @@ Card {
                 currentIndex: root.v.trackStyle
                 enabled: root.usable
                 onActivated: (i) => Cam.set("trackStyle", i)
-                Flash { key: "trackStyle" }
             }
         },
         QuickToggle {
@@ -100,7 +117,6 @@ Card {
             tip: qsTr("Keeps you a steady size in the picture while tracking")
             checked: root.v.autoZoom
             onToggled: (on) => Cam.set("autoZoom", on)
-            Flash { key: "autoZoom" }
         },
         Btn {
             text: qsTr("More tracking settings")

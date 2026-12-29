@@ -5,8 +5,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Gimbot
 
-// Quick image toggles, brightness and white balance; focus, exposure and the
-// remaining sliders under More.
+// Every image control, beside the picture that shows what it does: quick
+// toggles, brightness and white balance; focus, exposure and the remaining
+// sliders under More. Settings › Camera › Image only leads here.
 Card {
     id: root
     title: qsTr("Image")
@@ -14,17 +15,33 @@ Card {
     everyApp: true
     flashKey: "image"
     openKey: "imageOpen"
-    summary: qsTr("Brightness %1 · %2 white balance · Mirror %3").arg(v.brightness).arg(wbNames[v.wbMode] || "")
-                 .arg(v.mirrored ? qsTr("on") : qsTr("off"))
+    summary: qsTr("Brightness %1 · %2 white balance").arg(v.brightness).arg(Names.whiteBalances[v.wbMode] || "")
+             + (v.mirrored ? qsTr(" · Mirrored") : "")
     readonly property var v: Cam.values
     readonly property bool usable: Cam.connected && !v.asleep
     readonly property bool narrow: width < 380 // white balance becomes a drop-down
-    readonly property var wbNames: [qsTr("Auto"), qsTr("Daylight"), qsTr("Cloudy"), qsTr("Indoor"), qsTr("Fluorescent"), qsTr("Manual")]
     readonly property var wbTips: [qsTr("The camera picks the color for you"), qsTr("Sunlight"), qsTr("Overcast daylight"),
                                    qsTr("Warm indoor bulbs (tungsten)"), qsTr("Office tube lights"), qsTr("Set the temperature yourself")]
 
+    // How the search (Ctrl+K) finds them. Keep it in step with the controls below.
+    readonly property var searchNames: [
+        { title: qsTr("Brightness"), about: qsTr("image dark light") },
+        { title: qsTr("White balance"), about: qsTr("image color temperature warm cool daylight") },
+        { title: qsTr("HDR"), about: qsTr("image window contrast") },
+        { title: qsTr("Mirror"), about: qsTr("image flip left right") },
+        { title: qsTr("Face focus"), about: qsTr("image sharp blurry") },
+        { title: qsTr("Face exposure"), about: qsTr("image brightness dark") },
+        { title: qsTr("Focus"), about: qsTr("image autofocus manual sharp blurry"), inMore: true },
+        { title: qsTr("Exposure and shutter speed"), about: qsTr("image automatic manual brightness"), inMore: true },
+        { title: qsTr("Contrast"), about: qsTr("image"), inMore: true },
+        { title: qsTr("Saturation"), about: qsTr("image color"), inMore: true },
+        { title: qsTr("Hue"), about: qsTr("image color"), inMore: true },
+        { title: qsTr("Anti-flicker"), about: qsTr("image stripes 50 60 hz lights"), inMore: true },
+        { title: qsTr("Sharpness"), about: qsTr("image"), inMore: true }
+    ]
+
     headerExtras: Btn {
-        text: qsTr("Reset")
+        text: qsTr("Reset image")
         iconName: "refresh"
         variant: "ghost"
         compact: true
@@ -107,7 +124,7 @@ Card {
             Layout.fillWidth: true
             spacing: 6
             Repeater {
-                model: root.wbNames
+                model: Names.whiteBalances
                 Chip {
                     required property int index
                     required property string modelData
@@ -122,7 +139,7 @@ Card {
         Select { // a drop-down in a narrow window
             visible: root.narrow
             Layout.fillWidth: true
-            model: root.wbNames
+            model: Names.whiteBalances
             currentIndex: root.v.wbMode
             enabled: root.usable
             accessibleName: qsTr("White balance")
@@ -161,7 +178,7 @@ Card {
             SliderRow {
                 Layout.fillWidth: true
                 visible: !root.v.autoFocus
-                label: qsTr("Focus distance")
+                label: qsTr("Manual focus")
                 valueText: qsTr("Near ↔ far")
                 from: 0; to: 100; stepSize: 1
                 value: root.v.manualFocus
@@ -239,7 +256,7 @@ Card {
             }
             Select {
                 implicitWidth: 110
-                model: [qsTr("Off"), qsTr("50 Hz"), qsTr("60 Hz"), qsTr("Auto")]
+                model: Names.antiFlickers
                 currentIndex: root.v.antiFlicker
                 enabled: root.usable
                 accessibleName: qsTr("Anti-flicker")

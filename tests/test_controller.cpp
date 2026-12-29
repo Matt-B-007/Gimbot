@@ -159,6 +159,72 @@ private slots:
         cam->set("speedScale", 1.0);
     }
 
+    // Steering, waking a mode or Stop ends the check at once, and the
+    // correction stays as it was.
+    void speedCheckCanBeStopped()
+    {
+        QSignalSpy done(cam, &Controller::speedChecked);
+        const auto stops = {std::function<void()>([this] { cam->cancelSpeedCheck(); }),
+                            std::function<void()>([this] { cam->move(0, 1); }),
+                            std::function<void()>([this] { cam->stopMove(); }),
+                            std::function<void()>([this] { cam->set("mode", 2); })};
+        for (const auto &stop : stops) {
+            done.clear();
+            cam->checkSpeed();
+            QTest::qWait(600);
+            QVERIFY(cam->checkingSpeed());
+            QElapsedTimer t;
+            t.start();
+            stop();
+            QVERIFY(done.wait(2000));
+            QVERIFY(t.elapsed() < 500);
+            QVERIFY(!done.first().at(0).toBool());
+            QVERIFY(!cam->checkingSpeed());
+            QCOMPARE(cam->values().value("speedScale").toDouble(), 1.0);
+            cam->stopMove();
+        }
+    }
+
+    // The slowest move still goes the way it was asked, and doesn't read 0.
+    void slowDiagonalKeepsItsAngle()
+    {
+        cam->recenter();
+        cam->set("gimbalSpeed", 5);
+        cam->set("zoom", 100);
+        QTRY_COMPARE(cam->values().value("zoom").toInt(), 100);
+        cam->setLivePosition(true);
+        cam->move(0, 1, true);
+        cam->move(1, 1, true); // a second key pressed: the change is under 0.3 deg/s
+        QVERIFY(cam->moveSpeed() > 0.2 && cam->moveSpeed() < 0.5);
+        QTest::qWait(1500);
+        cam->stopMove();
+        QTRY_VERIFY(qAbs(cam->pan()) > 0.1);
+        QVERIFY2(qAbs(cam->tilt() - cam->pan()) < 0.1, qPrintable(QString("%1 %2").arg(cam->tilt()).arg(cam->pan())));
+        cam->setLivePosition(false);
+    }
+
+    // A camera that turns half as fast as asked can't reach 90 deg/s: the
+    // number shown is what it does, the same straight and diagonally.
+    void slowCameraShowsItsRealSpeed()
+    {
+        cam->set("speedScale", 0.5);
+        cam->set("gimbalSpeed", 90);
+        QCOMPARE(cam->maxSpeed(), 45.0);
+        QCOMPARE(cam->steeringSpeed(), 45.0);
+        cam->move(0, 1);
+        QCOMPARE(cam->moveSpeed(), 45.0);
+        cam->move(1, 1);
+        QCOMPARE(cam->moveSpeed(), 45.0);
+        cam->move(0, 1, true); // Shift: a quarter of what it really does
+        QCOMPARE(cam->moveSpeed(), 11.0);
+        cam->stopMove();
+        QCOMPARE(cam->glideSpeedFor(1), 45.0);
+        QCOMPARE(cam->glideSpeedFor(0), 0.0);
+        cam->set("gimbalSpeed", 30); // within its reach: as set
+        QCOMPARE(cam->steeringSpeed(), 30.0);
+        cam->set("speedScale", 1.0);
+    }
+
     void speedNumbers()
     {
         QCOMPARE(cam->values().value("gimbalSpeed").toInt(), 30); // the default
@@ -249,6 +315,57 @@ private slots:
         QVERIFY(cam->trackingPaused());
         QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 3000);
         QVERIFY(!cam->trackingPaused());
+    }
+
+    // Going to a preset pauses tracking and says which one. The answer to
+    // "keep following me?" counts now and is remembered.
+    void presetWhileTracking()
+    {
+        cam->setTracking(false);
+        cam->recenter();
+        cam->aimAbsolute(30, 0);
+        QTest::qWait(800);
+        const int id = cam->savePreset("Shelf");
+        QVERIFY(id >= 0);
+        cam->recenter();
+        QVERIFY(cam->heldPreset().isEmpty());
+        cam->goToPreset(id); // tracking is off: nothing is held
+        QVERIFY(cam->heldPreset().isEmpty());
+
+        cam->set("mode", 2);
+        cam->goToPreset(id);
+        QCOMPARE(mode(), 0);
+        QVERIFY(cam->trackingPaused());
+        QCOMPARE(cam->heldPreset(), QString("Shelf"));
+        QTest::qWait(2500);
+        QCOMPARE(mode(), 0); // not answered: it stays
+        cam->followAfterPreset(true);
+        QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 4000);
+        QVERIFY(cam->heldPreset().isEmpty());
+
+        cam->goToPreset(id); // remembered
+        QCOMPARE(mode(), 0);
+        QTest::qWait(600);
+        QCOMPARE(mode(), 0); // not before it's there
+        QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 6000);
+
+        cam->goToPreset(id); // moving away from it cancels following again
+        cam->move(0, 1);
+        cam->stopMove();
+        QVERIFY(cam->heldPreset().isEmpty());
+        QTest::qWait(2500);
+        QCOMPARE(mode(), 0);
+        QVERIFY(cam->trackingPaused());
+
+        cam->set("autoResume", true); // "stay" wins over resuming by itself
+        cam->set("autoResumeSeconds", 1);
+        cam->followAfterPreset(false);
+        cam->goToPreset(id);
+        QTest::qWait(2500);
+        QCOMPARE(mode(), 0);
+        cam->set("autoResume", false);
+        cam->set("presetFollow", 0);
+        cam->deletePreset(id);
     }
 
     void screenDirections()

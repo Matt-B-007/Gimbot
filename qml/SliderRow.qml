@@ -16,8 +16,6 @@ ColumnLayout {
     property bool dim: false
     property string tip: ""
     property bool showHeader: true // off when the label and value are shown elsewhere
-    property string alsoKey: ""  // also on the Studio page: a link that shows it there
-    property string flashKey: "" // outlined briefly when a link elsewhere leads here
     signal moved(real value)
 
     spacing: 8
@@ -34,7 +32,6 @@ ColumnLayout {
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
         }
-        AlsoLink { visible: root.alsoKey.length > 0; key: root.alsoKey }
         Item { Layout.fillWidth: true }
         Text {
             text: root.valueText
@@ -56,10 +53,6 @@ ColumnLayout {
         Accessible.description: root.tip
         hoverEnabled: true
         Tip { visible: slider.hovered && root.tip.length > 0 && !slider.pressed; text: root.tip }
-        Flash { // around the header too (it sits in the slider: a layout would place it)
-            key: root.flashKey
-            anchors.topMargin: root.showHeader ? -(slider.y + 6) : -6
-        }
         onMoved: root.moved(value)
         // Keep following the model unless the user is dragging.
         Binding on value { value: root.value; when: !slider.pressed }

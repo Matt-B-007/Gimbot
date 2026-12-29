@@ -20,7 +20,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-SHELLCHECK_PIN="0.11.0"     # CI: pip install shellcheck-py==0.11.0.1
+SHELLCHECK_PIN="0.12.0"     # CI: pip install shellcheck-py==0.12.0.1
 ACTIONLINT_PIN="1.7.12"     # CI: pip install actionlint-py==1.7.12.25
 CLANG_FORMAT_PIN="23.1.5"   # Arch's clang; CI: pip install clang-format==23.1.5
 BUILD_DIR="${BUILD_DIR:-build-check}"

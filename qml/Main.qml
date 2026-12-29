@@ -38,17 +38,13 @@ ApplicationWindow {
         }
     }
 
-    // "Also on the Studio page": open the page, bring the setting into view,
+    // "Also on the Studio page": open the page, bring the card into view,
     // then outline it for a moment.
     Connections {
         target: Highlight
-        function onGoTo(page, key) {
-            if (page === "studio") {
-                window.page = "studio"
-                studio.reveal(key)
-            } else {
-                window.openSettings(key)
-            }
+        function onGoTo(key) {
+            window.page = "studio"
+            studio.reveal(key)
             flashTimer.key = key
             flashTimer.restart()
         }
@@ -110,6 +106,7 @@ ApplicationWindow {
         if (name === "update-error") { Updater.simulateCheckError(); window.openSettings("app") }
         if (name === "tour") { tour.open(); tour.step = 1 }
         if (name === "firstrun") firstRun.open()
+        studio.setupDone = name === "setup" ? firstRun.uses[0].done : ""
         if (name === "directions") directionCheck.open()
         if (name === "uninstall") uninstallDialog.open()
         if (name === "shortcuts") shortcutsDialog.open()
@@ -181,7 +178,7 @@ ApplicationWindow {
     }
     FirstRun {
         id: firstRun
-        onSaveFirstPreset: studio.savePreset()
+        onChosen: (done) => studio.setupDone = done
     }
 
     // ---------------------------------------------------------------- pages
@@ -218,14 +215,12 @@ ApplicationWindow {
         windowVisible: window.visible
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
         onOpenPalette: commandPalette.open()
-        onOpenSettings: window.openSettings()
         onOpenReport: report.open()
+        onOpenTour: window.startTour()
+        onOpenShortcuts: shortcutsDialog.open()
         onOpenUpdate: updateDialog.open()
         onOpenProfiles: window.openSettings("profiles")
         onSaveProfile: { nameDialog.mode = "profile"; nameDialog.value = ""; nameDialog.open() }
-        onOpenTour: window.startTour()
-        onOpenAbout: about.open()
-        onOpenShortcuts: shortcutsDialog.open()
         onOpenSection: (section) => window.openSettings(section)
         onSavePreset: { nameDialog.mode = "preset"; nameDialog.value = qsTr("Preset %1").arg(Cam.presets.length + 1); nameDialog.open() }
         onRenamePreset: (id, name) => { nameDialog.mode = "rename"; nameDialog.targetId = id; nameDialog.value = name; nameDialog.open() }
@@ -245,7 +240,6 @@ ApplicationWindow {
         opacity: window.page === "settings" ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
         transform: Translate { x: window.page === "settings" ? 0 : 24; Behavior on x { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } } }
-        onBack: window.page = "studio"
         onOpenReport: report.open()
         onOpenAbout: about.open()
         onOpenUpdate: updateDialog.open()
@@ -283,8 +277,26 @@ ApplicationWindow {
     // ---------------------------------------------------------------- overlays
     Toasts { id: toasts; anchors.fill: parent; z: 100 }
 
+    // Every setting, for search: the Studio cards' own lists, then what the
+    // Settings page holds.
+    function searchableSettings() {
+        const onStudio = studio.searchItems().map((s) => ({
+            title: s.title, icon: "sliders", where: qsTr("Studio › %1").arg(s.cardTitle), keywords: s.about,
+            run: () => { if (s.more) Cam.set(s.more, true); Highlight.goTo(s.card) }
+        }))
+        return onStudio.concat(settings.searchItems().map((s) => ({
+            title: s.title, icon: s.isSection ? "gear" : "sliders",
+            where: s.isSection ? qsTr("Settings") : qsTr("Settings › %1").arg(s.sectionTitle),
+            keywords: (s.sectionTitle + " " + s.description).toLowerCase(),
+            run: () => {
+                window.openSettings(s.section)
+                if (!s.isSection) settings.showItem(s.item, s.sectionItem)
+            }
+        })))
+    }
     CommandPalette {
         id: commandPalette
+        onAboutToShow: settingActions = window.searchableSettings()
         actions: {
             let a = [
                 { title: Cam.values.mode !== 0 ? qsTr("Turn tracking off") : qsTr("Turn tracking on"), hint: "Ctrl T", icon: "person", keywords: "tracking switch", run: () => Cam.toggleTracking() },
@@ -301,8 +313,8 @@ ApplicationWindow {
                 { title: qsTr("Save this view as a preset"), icon: "plus", run: () => studio.savePreset() },
                 { title: Cam.values.hdr ? qsTr("Turn HDR off") : qsTr("Turn HDR on"), icon: "sun", run: () => Cam.set("hdr", !Cam.values.hdr) },
                 { title: Cam.values.mirrored ? qsTr("Stop mirroring") : qsTr("Mirror the image"), icon: "sliders", run: () => Cam.set("mirrored", !Cam.values.mirrored) },
-                { title: Cam.values.previewEnabled ? qsTr("Free the camera for other apps (preview off)") : qsTr("Turn the preview on"), icon: "eye", keywords: "free release obs zoom meet busy", run: () => Cam.set("previewEnabled", !Cam.values.previewEnabled) },
-                { title: qsTr("Reset image settings"), icon: "refresh", run: () => Cam.resetImage() },
+                { title: Cam.values.previewEnabled ? qsTr("Free the camera for calls and other apps (preview off)") : qsTr("Turn the preview on"), icon: "eye", keywords: "free release obs zoom meet busy", run: () => Cam.set("previewEnabled", !Cam.values.previewEnabled) },
+                { title: qsTr("Reset image"), icon: "refresh", run: () => Cam.resetImage() },
                 { title: qsTr("Settings"), hint: "Ctrl ,", icon: "gear", run: () => window.openSettings() },
                 { title: studio.canEditZone ? qsTr("Draw the tracking area") : "", icon: "area", keywords: "zone limit edit", run: () => { window.page = "studio"; studio.zoneEditing = true } },
                 { title: qsTr("Tracking area settings"), icon: "area", keywords: "zone limit", run: () => window.openSettings("area") },
@@ -315,7 +327,7 @@ ApplicationWindow {
                 { title: Cam.values.aimLocked ? qsTr("Unlock aiming on the picture") : qsTr("Lock aiming on the picture"), hint: "Ctrl Shift A", icon: "lock", keywords: "lock freeze double-click drag scroll", run: () => Cam.set("aimLocked", !Cam.values.aimLocked) },
                 { title: qsTr("Show the tour"), icon: "help", keywords: "help tips intro", run: () => window.startTour() },
                 { title: qsTr("Check movement directions"), icon: "move", keywords: "invert reversed up down", run: () => directionCheck.open() },
-                { title: qsTr("Preset speed: %1").arg([qsTr("Fast"), qsTr("Normal"), qsTr("Smooth"), qsTr("Cinematic")][(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide movement presets", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
+                { title: qsTr("Preset speed: %1").arg(Names.presetSpeeds[(Cam.values.smoothness + 1) % 4]), icon: "move", keywords: "smoothness speed glide movement presets", run: () => Cam.set("smoothness", (Cam.values.smoothness + 1) % 4) },
                 { title: qsTr("Uninstall Gimbot"), icon: "power", keywords: "remove delete", run: () => uninstallDialog.open() },
                 { title: qsTr("About Gimbot"), icon: "info", run: () => about.open() },
                 { title: qsTr("Quit Gimbot"), hint: "Ctrl Q", icon: "power", run: () => Qt.quit() }
@@ -370,15 +382,15 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; enabled: Cam.connected; onActivated: Cam.set("asleep", !Cam.values.asleep) }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Shift+A"; onActivated: Cam.set("aimLocked", !Cam.values.aimLocked) }
-    Shortcut { sequence: "Ctrl+1"; onActivated: Cam.goToPresetIndex(0) }
-    Shortcut { sequence: "Ctrl+2"; onActivated: Cam.goToPresetIndex(1) }
-    Shortcut { sequence: "Ctrl+3"; onActivated: Cam.goToPresetIndex(2) }
-    Shortcut { sequence: "Ctrl+4"; onActivated: Cam.goToPresetIndex(3) }
-    Shortcut { sequence: "Ctrl+5"; onActivated: Cam.goToPresetIndex(4) }
-    Shortcut { sequence: "Ctrl+6"; onActivated: Cam.goToPresetIndex(5) }
-    Shortcut { sequence: "Ctrl+7"; onActivated: Cam.goToPresetIndex(6) }
-    Shortcut { sequence: "Ctrl+8"; onActivated: Cam.goToPresetIndex(7) }
-    Shortcut { sequence: "Ctrl+9"; onActivated: Cam.goToPresetIndex(8) }
+    // Go to a preset; on an empty place (where the strip shows the shortcut
+    // on "Save this view here"), save this view there.
+    function presetKey(index) {
+        if (index < Cam.presets.length) return Cam.goToPresetIndex(index)
+        if (Cam.connected && !Cam.values.asleep && window.page === "studio" && !nameDialog.visible) studio.savePreset()
+    }
+    Shortcut { sequence: "Ctrl+1"; onActivated: window.presetKey(0) }
+    Shortcut { sequence: "Ctrl+2"; onActivated: window.presetKey(1) }
+    Shortcut { sequence: "Ctrl+3"; onActivated: window.presetKey(2) }
     Shortcut { sequence: "Esc"; enabled: window.page === "settings"; onActivated: window.page = "studio" }
     Shortcut { sequence: "Esc"; enabled: window.page === "studio" && studio.zoneEditing; onActivated: studio.zoneEditing = false }
 }

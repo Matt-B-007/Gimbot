@@ -35,6 +35,9 @@
     <modalias>usb:v3564p*</modalias>
   </provides>
   <releases>
+    <release version="0.1.0-beta.25" date="2026-12-29" type="development"/>
+    <release version="0.1.0-beta.24" date="2026-12-29" type="development"/>
+    <release version="0.1.0-beta.23" date="2026-12-28" type="development"/>
     <release version="0.1.0-beta.22" date="2026-12-23" type="development"/>
     <release version="0.1.0-beta.21" date="2026-12-05" type="development"/>
     <release version="0.1.0-beta.20" date="2026-12-01" type="development"/>

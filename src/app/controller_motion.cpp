@@ -2,21 +2,9 @@
 // Moving the camera by hand, tracking on and off, aiming from the picture,
 // the tracking area's edges, zoom, and the speed check.
 #include "controller.hpp"
-#include "settingsstore.hpp"
 
-#include <QFileInfo>
-
-#include "commands.hpp"
-
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMetaObject>
-#include <QStandardPaths>
 #include <QThread>
-#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
@@ -76,13 +64,17 @@ float Controller::glide() const
 {
     // Corrected like steering, so Preset speed's times are true too (0, the
     // camera's own top speed, stays 0).
-    const float wanted = t2::glideSpeed(static_cast<t2::Smoothness>(std::clamp(m_values["smoothness"].toInt(), 0, 3)));
+    const double wanted = glideSpeedFor(m_values["smoothness"].toInt());
     return wanted > 0 ? std::max(1.f, float(toCamera(wanted))) : 0.f;
 }
 
 void Controller::setPaused(bool on)
 {
-    if (!on) m_resumeTimer.stop();
+    if (!on) {
+        m_resumeTimer.stop();
+        m_arrivalTimer.stop();
+        m_heldPreset.clear();
+    }
     if (m_trackingPaused == on) return;
     m_trackingPaused = on;
     emit trackingPausedChanged();
@@ -91,7 +83,13 @@ void Controller::setPaused(bool on)
 void Controller::leaveTracking()
 {
     // AI tracking owns the gimbal; a manual move pauses it. The switch on the
-    // main screen shows it off, with a Resume button next to it.
+    // main screen stays on and says Paused, with Resume on the picture.
+    cancelSpeedCheck(); // it would fight the move that's about to start
+    m_arrivalTimer.stop();
+    if (!m_heldPreset.isEmpty()) {
+        m_heldPreset.clear(); // moved away from it
+        emit trackingPausedChanged();
+    }
     if (m_values["mode"].toInt() != 0) {
         m_internalSet = true;
         set("mode", 0);
@@ -126,31 +124,52 @@ void Controller::move(double tilt, double pan, bool fine)
     leaveTracking();
     // One speed in the direction given (a length past 1 is just the direction).
     const double share = std::min(1.0, len);
-    const double speed = std::clamp(m_values["gimbalSpeed"].toDouble(), 5.0, double(kMaxSteer)) * share *
-                         (fine ? 0.25 : 1.0) *
-                         t2::view::zoomSlowdown(m_values["fov"].toInt(), m_values["zoom"].toInt(), zoomMaxNow());
+    const double speed = steeringSpeed() * share * (fine ? 0.25 : 1.0);
     const double up = tilt / len * speed, right = pan / len * speed;
     const auto o = orientation();
     const double pitch = toCamera(t2::axis::pitchFromScreen(up, o));
     const double yaw = toCamera(t2::axis::yawFromScreen(right, o));
     setMoveSpeed(speed);
     // The mouse reports every pixel; the camera only needs a new command when
-    // the direction or speed really changes.
-    if (std::abs(pitch - m_sentPitch) < 0.3 && std::abs(yaw - m_sentYaw) < 0.3) return;
+    // the direction or speed really changes. "Really" is a hundredth of the
+    // speed: a fixed amount would swallow a slow move's smaller axis.
+    const double little = 0.01 * std::hypot(pitch, yaw);
+    if (std::abs(pitch - m_sentPitch) < little && std::abs(yaw - m_sentYaw) < little) return;
     m_sentPitch = pitch;
     m_sentYaw = yaw;
     call("move", tr("the gimbal"), [pitch, yaw](Camera &c) { return c.move(pitch, yaw); });
 }
 
+double Controller::speedScale() const
+{
+    return std::clamp(m_values["speedScale"].toDouble(), 0.2, 5.0);
+}
+
 double Controller::toCamera(double degPerSec) const
 {
-    const double scale = std::clamp(m_values["speedScale"].toDouble(), 0.2, 5.0);
-    return std::clamp(degPerSec / scale, -double(kMaxSteer), double(kMaxSteer));
+    return std::clamp(degPerSec / speedScale(), -double(kMaxSteer), double(kMaxSteer));
+}
+
+double Controller::maxSpeed() const
+{
+    return std::min(double(kMaxSteer), kMaxSteer * speedScale());
+}
+
+double Controller::shownSpeed(double v)
+{
+    return v < 10 ? std::round(v * 10) / 10 : std::round(v);
+}
+
+double Controller::steeringSpeed() const
+{
+    // Held to the camera's reach first, so zoom and Shift slow what it really does.
+    const double base = std::min(maxSpeed(), std::max(5.0, m_values["gimbalSpeed"].toDouble()));
+    return base * t2::view::zoomSlowdown(m_values["fov"].toInt(), m_values["zoom"].toInt(), zoomMaxNow());
 }
 
 void Controller::setMoveSpeed(double v)
 {
-    v = std::round(v);
+    v = shownSpeed(v);
     if (v == m_moveSpeed) return;
     m_moveSpeed = v;
     emit moveSpeedChanged();
@@ -158,13 +177,13 @@ void Controller::setMoveSpeed(double v)
 
 double Controller::glideSpeedFor(int level) const
 {
-    return t2::glideSpeed(static_cast<t2::Smoothness>(std::clamp(level, 0, 3)));
+    return std::min(maxSpeed(), double(t2::glideSpeed(static_cast<t2::Smoothness>(std::clamp(level, 0, 3)))));
 }
 
 double Controller::glideSeconds(int presetId) const
 {
     // The real speed (what Preset speed promises), not the corrected command.
-    const double speed = t2::glideSpeed(static_cast<t2::Smoothness>(std::clamp(m_values["smoothness"].toInt(), 0, 3)));
+    const double speed = glideSpeedFor(m_values["smoothness"].toInt());
     if (speed <= 0) return -1;
     for (const auto &p : m_rawPresets)
         if (p.id == presetId) {
@@ -183,10 +202,11 @@ void Controller::nudge(double tilt, double pan)
 
 void Controller::stopMove()
 {
+    cancelSpeedCheck();
     m_sentPitch = m_sentYaw = 0;
     call("move", tr("the gimbal"), [](Camera &c) { return c.move(0, 0); });
     setMoveSpeed(0);
-    if (m_trackingPaused && m_values["autoResume"].toBool())
+    if (m_trackingPaused && m_heldPreset.isEmpty() && m_values["autoResume"].toBool())
         m_resumeTimer.start(std::clamp(m_values["autoResumeSeconds"].toInt(), 1, 60) * 1000);
 }
 
@@ -289,12 +309,6 @@ double Controller::yawFromScreen(double right) const
     return t2::axis::yawFromScreen(right, orientation());
 }
 
-QVariantMap Controller::padSpeed(double dx, double dy, double radius) const
-{
-    const auto s = t2::view::padSpeed(dx, dy, radius);
-    return {{"up", s.up}, {"right", s.right}};
-}
-
 void Controller::movePad(double dx, double dy, double radius, bool fine)
 {
     const auto s = t2::view::padSpeed(dx, dy, radius);
@@ -304,10 +318,16 @@ void Controller::movePad(double dx, double dy, double radius, bool fine)
         move(s.up, s.right, fine);
 }
 
+void Controller::cancelSpeedCheck()
+{
+    if (m_checkingSpeed) m_cancelCheck = true;
+}
+
 void Controller::checkSpeed()
 {
     if (!m_connected || m_checkingSpeed) return;
     leaveTracking();
+    m_cancelCheck = false;
     m_checkingSpeed = true;
     emit checkingSpeedChanged();
     m_sentPitch = m_sentYaw = 0;
@@ -332,7 +352,7 @@ void Controller::checkSpeed()
             QElapsedTimer t;
             t.start();
             t2::GimbalPos p{};
-            while (t.elapsed() < ms) {
+            while (t.elapsed() < ms && !m_cancelCheck) {
                 if (m_cam->position(p) && done(p)) return true;
                 QThread::msleep(20);
             }
@@ -344,7 +364,8 @@ void Controller::checkSpeed()
                 break;
             }
             waitFor([from](const t2::GimbalPos &p) { return std::abs(p.yaw - from) < 2; }, 6000);
-            QThread::msleep(300);
+            waitFor([](const t2::GimbalPos &) { return false; }, 300); // let it settle
+            if (m_cancelCheck) break;
             t2::GimbalPos p0{};
             m_cam->position(p0);
             const double towards = from < 0 ? kAsk : -kAsk; // towards the middle and past it
@@ -354,8 +375,11 @@ void Controller::checkSpeed()
             qint64 t10 = -1, t70 = -1;
             bool wrongWay = false;
             t2::GimbalPos p{};
-            while (t.elapsed() < 8000) {
-                if (!m_cam->position(p)) continue;
+            while (t.elapsed() < 8000 && !m_cancelCheck) {
+                if (!m_cam->position(p)) {
+                    QThread::msleep(20);
+                    continue;
+                }
                 const double d = (p.yaw - p0.yaw) * (towards > 0 ? 1 : -1);
                 if (d < -5) {
                     wrongWay = true;
@@ -375,6 +399,11 @@ void Controller::checkSpeed()
             else
                 problem = tr("The camera didn't turn far enough to time it.");
             break;
+        }
+        if (m_cancelCheck) {
+            // Stop where it is: what cancelled it may be a move of its own.
+            m_cam->move(0, 0);
+            return finish(false, tr("Stopped before it finished. Nothing was changed."), 1);
         }
         m_cam->moveTo(start.pitch, start.yaw); // back where it was
         if (measured <= 0) return finish(false, problem.isEmpty() ? tr("Couldn't time the camera.") : problem, 1);

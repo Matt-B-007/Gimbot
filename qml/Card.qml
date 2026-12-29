@@ -59,13 +59,15 @@ Rectangle {
         width: root.width - root.padding * 2
         spacing: 14
 
-        RowLayout {
+        // The title with its buttons at the right edge, and one line under
+        // both, so the line has the card's whole width.
+        ColumnLayout {
             visible: root.title.length > 0
             Layout.fillWidth: true
-            spacing: 8
-            ColumnLayout {
-                spacing: 3
+            spacing: 2
+            RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
                 Row {
                     spacing: 6
                     Text {
@@ -83,27 +85,30 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
-                Text {
-                    visible: root.folded ? root.summary.length > 0 : root.subtitle.length > 0
-                    text: root.folded ? root.summary : root.subtitle
-                    color: Theme.textMuted
-                    font.family: Theme.font
-                    font.pixelSize: Theme.small + 1
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Row { id: extras; spacing: 8; Layout.alignment: Qt.AlignVCenter }
+                IconBtn { // open or fold
+                    visible: root.canFold && root.openKey.length > 0
+                    iconName: "chevron-down"
+                    iconSize: 15
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    rotation: root.folded ? 0 : 180
+                    tip: root.folded ? qsTr("Show %1").arg(root.title) : qsTr("Fold %1 to one line").arg(root.title)
+                    Accessible.name: tip
+                    onClicked: Cam.set(root.openKey, root.folded)
                 }
             }
-            Row { id: extras; spacing: 8; Layout.alignment: Qt.AlignVCenter }
-            IconBtn { // open or fold
-                visible: root.canFold && root.openKey.length > 0
-                iconName: "chevron-down"
-                iconSize: 15
-                implicitWidth: 30
-                implicitHeight: 30
-                rotation: root.folded ? 0 : 180
-                tip: root.folded ? qsTr("Show %1").arg(root.title) : qsTr("Fold %1 to one line").arg(root.title)
-                Accessible.name: tip
-                onClicked: Cam.set(root.openKey, root.folded)
+            Text {
+                visible: root.folded ? root.summary.length > 0 : root.subtitle.length > 0
+                text: root.folded ? root.summary : root.subtitle
+                color: Theme.textMuted
+                font.family: Theme.font
+                font.pixelSize: Theme.small + 1
+                wrapMode: Text.WordWrap
+                maximumLineCount: root.folded ? 1 : 99
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
         }
         TapHandler { // the folded card opens with a click anywhere on it

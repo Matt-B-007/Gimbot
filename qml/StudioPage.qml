@@ -12,21 +12,23 @@ FocusScope {
     property bool sdkDismissed: false
     property string updatedFrom: "" // set once after an update
     signal openPalette()
-    signal openSettings()
     signal openReport()
+    signal openTour()
+    signal openShortcuts()
     signal openUpdate()
     signal savePreset()
     signal renamePreset(int id, string name)
     signal deletePreset(int id, string name)
     signal openProfiles()
     signal saveProfile()
-    signal openTour()
-    signal openAbout()
     signal openSection(string section)
-    signal openShortcuts()
 
     readonly property alias preview: previewView
-    readonly property bool wide: width >= 1080
+    readonly property bool wide: width >= 960
+    // The picture leaves room for the presets under it, in any window height.
+    readonly property real pictureRoom: scroller.availableHeight - presetStrip.implicitHeight - 16
+    property string setupDone: "" // the first run's answer, while its card shows
+    readonly property int barRoom: 12 // beside each column, for its scroll bar
     property int compactTab: 0 // which card shows in a narrow window
     property bool zoneEditing: false // drawing the tracking zone on the picture
     property bool updateDialogOpen: false // set by Main
@@ -37,16 +39,20 @@ FocusScope {
     property bool readmePicture: false // screenshots for the README: no pending update shown
     property alias previewError: previewView.error // screenshots of the "busy" state
 
-    // Show the card that holds a setting (a link from Settings leads here):
-    // its tab in a narrow window, and its More section if it's in there.
+    // Show a card (a link from Settings leads here): its tab in a narrow
+    // window, and opened if it was folded.
     function reveal(key) {
         zoneEditing = false
-        const tab = { fov: 0, framing: 0, trackStyle: 0, autoZoom: 0, gimbalSpeed: 1, zoomSpeed: 1, image: 2 }[key]
-        if (tab !== undefined) compactTab = tab
-        if (key === "trackStyle" || key === "autoZoom") Cam.set("moreTracking", true)
-        if (key === "zoomSpeed") Cam.set("moreAim", true)
-        if (key === "gimbalSpeed" || key === "zoomSpeed") Cam.set("aimOpen", true)
+        compactTab = Math.max(0, ["tracking", "aim", "image"].indexOf(key))
+        if (key === "aim") Cam.set("aimOpen", true)
         if (key === "image") Cam.set("imageOpen", true)
+    }
+
+    // What's only on this page, for the search (Ctrl+K).
+    function searchItems() {
+        const from = (card) => card.searchNames.map((n) => ({ title: n.title, about: n.about, more: n.inMore ? card.moreKey : "",
+                                                              card: card.flashKey, cardTitle: card.title }))
+        return from(trackingCard).concat(from(imageCard))
     }
 
     readonly property alias tourTargets: tourTargets
@@ -124,13 +130,8 @@ FocusScope {
             room: root.width - 40
             hideUpdate: root.readmePicture
             onOpenPalette: root.openPalette()
-            onOpenSettings: root.openSettings()
             onOpenProfiles: root.openSection("profiles")
             onSaveProfile: root.saveProfile()
-            onOpenTour: root.openTour()
-            onOpenReport: root.openReport()
-            onOpenAbout: root.openAbout()
-            onOpenShortcuts: root.openShortcuts()
             onOpenUpdate: root.openUpdate()
         }
 
@@ -202,10 +203,13 @@ FocusScope {
 
         // Wide window: the picture's column and the cards' column scroll
         // on their own, so the picture stays put while you change a card.
-        // Narrow window: one column, and the whole page scrolls.
+        // Narrow window: one column, and the whole page scrolls. It reaches
+        // into the page's margin, where the scroll bars go, so the cards'
+        // edge lines up with the top bar whether or not a bar shows.
         ScrollView {
             id: scroller
             Layout.fillWidth: true
+            Layout.rightMargin: -root.barRoom
             Layout.fillHeight: true
             contentWidth: availableWidth
             clip: true
@@ -215,9 +219,9 @@ FocusScope {
             Keys.onReleased: (e) => root.keyUp(e)
 
             GridLayout {
-                width: scroller.availableWidth
+                width: scroller.availableWidth - (root.wide ? 0 : root.barRoom)
                 columns: root.wide ? 2 : 1
-                columnSpacing: 16
+                columnSpacing: 16 - root.barRoom // the left column's bar has the rest
                 rowSpacing: 16
 
                 ScrollView {
@@ -227,7 +231,7 @@ FocusScope {
                     Layout.preferredHeight: root.wide ? scroller.availableHeight : leftColumn.implicitHeight
                     contentWidth: availableWidth
                     clip: root.wide
-                    rightPadding: root.wide && leftColumn.implicitHeight > height ? 12 : 0 // room for the scroll bar
+                    rightPadding: root.wide ? root.barRoom : 0
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     Keys.priority: Keys.BeforeItem
                     Keys.onPressed: (e) => root.keyDown(e)
@@ -239,7 +243,7 @@ FocusScope {
                         Preview {
                             id: previewView
                             Layout.fillWidth: true
-                            Layout.preferredHeight: width * 9 / 16
+                            Layout.preferredHeight: Math.min(width * 9 / 16, Math.max(280, root.pictureRoom))
                             windowVisible: root.windowVisible && root.visible
                             zoneEditing: root.zoneEditing
                             onOpenArea: root.zoneEditing = true
@@ -266,7 +270,7 @@ FocusScope {
                     Layout.preferredHeight: root.wide ? scroller.availableHeight : rightColumn.implicitHeight
                     contentWidth: availableWidth
                     clip: root.wide
-                    rightPadding: root.wide && rightColumn.implicitHeight > height ? 12 : 0
+                    rightPadding: root.wide ? root.barRoom : 0
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     Keys.priority: Keys.BeforeItem
                     Keys.onPressed: (e) => root.keyDown(e)
@@ -275,10 +279,17 @@ FocusScope {
                         id: rightColumn
                         width: rightScroll.availableWidth
                         spacing: 12
+                        SetupCard {
+                            Layout.fillWidth: true
+                            done: root.zoneEditing ? "" : root.setupDone
+                            onFinished: root.setupDone = ""
+                            onSaveView: { root.setupDone = ""; root.savePreset() }
+                        }
                         // In a narrow window the cards share the space as tabs.
                         Segmented {
                             id: cardTabs
                             Layout.fillWidth: true
+                            stretch: true
                             visible: !root.wide && !root.zoneEditing
                             options: [qsTr("Tracking"), qsTr("Aim"), qsTr("Image")]
                             accessibleName: qsTr("Controls")
@@ -299,7 +310,7 @@ FocusScope {
                         }
                         // Folded until opened (only side by side: on a tab each has the room to itself).
                         AimCard { Layout.fillWidth: true; canFold: root.wide; visible: !root.zoneEditing && (root.wide || root.compactTab === 1) }
-                        ImageCard { Layout.fillWidth: true; canFold: root.wide; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
+                        ImageCard { id: imageCard; Layout.fillWidth: true; canFold: root.wide; visible: !root.zoneEditing && (root.wide || root.compactTab === 2) }
                     }
                 }
             }

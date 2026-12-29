@@ -22,8 +22,10 @@
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class QQmlEngine;
 class QJSEngine;
@@ -61,9 +63,17 @@ private:
     Q_PROPERTY(double rawYaw READ rawYaw NOTIFY positionChanged)
     Q_PROPERTY(double rawPitch READ rawPitch NOTIFY positionChanged)
     Q_PROPERTY(bool trackingPaused READ trackingPaused NOTIFY trackingPausedChanged)
+    // The preset tracking is paused for, by name; empty when you moved the
+    // camera yourself.
+    Q_PROPERTY(QString heldPreset READ heldPreset NOTIFY trackingPausedChanged)
     // How fast the camera is being steered by hand right now, in degrees per
     // second (0 when it isn't): the aim pad, arrow keys or dragging the picture.
     Q_PROPERTY(double moveSpeed READ moveSpeed NOTIFY moveSpeedChanged)
+    // How fast steering would move it now, in degrees per second: the Steering
+    // speed, slowed by the zoom and held to what this camera can do.
+    Q_PROPERTY(double steeringSpeed READ steeringSpeed NOTIFY valuesChanged)
+    // The fastest this camera really turns when steered (see checkSpeed()).
+    Q_PROPERTY(double maxSpeed READ maxSpeed NOTIFY valuesChanged)
     // True while checkSpeed() is timing the camera.
     Q_PROPERTY(bool checkingSpeed READ checkingSpeed NOTIFY checkingSpeedChanged)
     Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY activeProfileChanged)
@@ -93,6 +103,10 @@ public:
     double rawYaw() const { return m_yaw; }
     double rawPitch() const { return m_pitch; }
     bool trackingPaused() const { return m_trackingPaused; }
+    QString heldPreset() const { return m_heldPreset; }
+    // The answer to "keep following me, or stay here?" after a preset; it is
+    // remembered (presetFollow) and applies to this trip too.
+    Q_INVOKABLE void followAfterPreset(bool follow);
     QString activeProfile() const { return m_activeProfile; }
     bool livePosition() const { return m_livePosition; }
     void setLivePosition(bool on);
@@ -131,22 +145,27 @@ public:
     // SDK yaw <-> degrees towards the picture's right (mirroring included).
     Q_INVOKABLE double screenFromYaw(double yaw) const;
     Q_INVOKABLE double yawFromScreen(double right) const;
-    // The circle aim pad: knob offset in pixels -> speeds {up, right}, -1..1.
-    Q_INVOKABLE QVariantMap padSpeed(double dx, double dy, double radius) const;
     // Start moving the way the pad's knob points (screen frame), or stop in
     // its dead zone.
     Q_INVOKABLE void movePad(double dx, double dy, double radius, bool fine = false);
     // Times a short turn of the camera to learn how its real speed compares
     // with what Gimbot asks for, and saves the correction (speedScale), so
     // the speeds Gimbot shows are true. Takes about 10 s; the camera turns.
+    // Any other move, or cancelSpeedCheck(), ends it early.
     Q_INVOKABLE void checkSpeed();
-    // Glide speed in degrees per second for a Glide setting (0 Fast .. 3
+    Q_INVOKABLE void cancelSpeedCheck();
+    // Speed in degrees per second for a Preset speed setting (0 Fast .. 3
     // Cinematic); 0 means the camera's own top speed.
     Q_INVOKABLE double glideSpeedFor(int level) const;
     // About how many seconds the camera takes to glide to a preset at the
-    // current Glide setting; -1 when it moves at the camera's top speed.
+    // current Preset speed; -1 when it moves at the camera's top speed.
     Q_INVOKABLE double glideSeconds(int presetId) const;
     double moveSpeed() const { return m_moveSpeed; }
+    double steeringSpeed() const;
+    double maxSpeed() const;
+    // A speed as shown: whole degrees, with a decimal under 10 so a slow
+    // move doesn't read 0.
+    Q_INVOKABLE static double shownSpeed(double v);
     bool checkingSpeed() const { return m_checkingSpeed; }
     // The fastest it steers, in degrees per second: the camera's tilt limit,
     // so a diagonal keeps its angle.
@@ -265,6 +284,8 @@ private:
     // isn't sent again for every pixel the mouse moves.
     double m_sentPitch = 0, m_sentYaw = 0;
     bool m_checkingSpeed = false;
+    std::atomic<bool> m_cancelCheck{false}; // read on the worker thread
+    double speedScale() const;              // measured, or 1
     // Degrees per second as the camera should be told: corrected by the
     // measured speedScale, at most what it accepts.
     double toCamera(double degPerSec) const;
@@ -272,6 +293,13 @@ private:
     bool m_internalSet = false; // set() called by the app itself, not the user
     QString m_activeProfile;
     QTimer m_resumeTimer;
+    // Tracking again after a preset waits until the camera has stopped there.
+    QString m_heldPreset;
+    QTimer m_arrivalTimer;
+    QElapsedTimer m_tripTime;
+    std::optional<t2::GimbalPos> m_tripPos; // where it was at the last look
+    void followOnArrival();
+    void checkArrival();
     QTimer m_backupTimer;
     QVariantMap m_undo;    // settings to restore
     QString m_undoProfile; // deleted profile to restore

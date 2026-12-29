@@ -18,12 +18,11 @@ ColumnLayout {
         title: qsTr("Sleep")
         help: qsTr("When the camera goes to sleep, and what it shows and hears meanwhile.")
         SettingRow {
-            label: qsTr("Go to sleep when idle")
+            label: qsTr("Sleep when unused for")
             Select {
-                readonly property var seconds: [0, 300, 600, 1800, 3600]
-                model: [qsTr("Never"), qsTr("After 5 minutes"), qsTr("After 10 minutes"), qsTr("After 30 minutes"), qsTr("After 1 hour")]
-                currentIndex: Math.max(0, seconds.indexOf(group.page.v.sleepTimer))
-                onActivated: (i) => Cam.set("sleepTimer", seconds[i])
+                model: Names.sleepTimes
+                currentIndex: Math.max(0, Names.sleepSeconds.indexOf(group.page.v.sleepTimer))
+                onActivated: (i) => Cam.set("sleepTimer", Names.sleepSeconds[i])
             }
         }
         SettingRow {

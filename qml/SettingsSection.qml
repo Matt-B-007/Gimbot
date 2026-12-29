@@ -8,6 +8,7 @@ import Gimbot
 Card {
     property string sectionId: ""
     property string navGroup: sectionId
+    property bool searchable: true
     Layout.fillWidth: true
     padding: 22
 }

@@ -390,98 +390,101 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 18
-        visible: root.width > 900 && Cam.connected && !Cam.values.asleep && !pointer.steering && !root.clickedOnce && !root.locked
+        visible: (root.width - dockBox.width) / 2 > implicitWidth + 36 && Cam.connected && !Cam.values.asleep && !pointer.steering && !root.clickedOnce && !root.locked
         text: qsTr("Double-click to point the camera there")
         color: "#9aa6b8"
         font.family: Theme.font
         font.pixelSize: Theme.small
     }
 
-    // Top row: tracking state on the left, the preview bar on the right.
-    RowLayout {
+    // Top left: tracking state, with any notices under it. Top right: the
+    // preview bar. Apart, so a wide notice never pushes the bar.
+    ColumnLayout {
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.right: parent.right
         anchors.margins: 14
-        spacing: 8
+        spacing: 6
         visible: !Cam.values.asleep
-        ColumnLayout { // the label, and any notices under it
-            Layout.alignment: Qt.AlignTop
-            spacing: 6
         Chip {
             showDot: true
             dotColor: Cam.values.mode !== 0 ? Theme.ledBlue : Cam.trackingPaused ? Theme.warning : "#6b7a8f"
-            readonly property string view: qsTr("%1° · %2×").arg([86, 78, 65][Math.max(0, Math.min(2, Cam.values.fov))])
+            readonly property string view: qsTr("%1° · %2×").arg(Names.fovDegrees[Math.max(0, Math.min(2, Cam.values.fov))])
                                                            .arg((1 + ((Cam.ranges.zoomMax || 4) - 1) * Cam.values.zoom / 100).toFixed(1))
             text: (Cam.values.mode !== 0
                   ? qsTr("Tracking: %1").arg(Names.mode(Cam.values.mode))
                   : Cam.trackingPaused ? qsTr("Tracking paused") : qsTr("Tracking off")) + "  ·  " + view
         }
         PictureNotices {
-            visible: !root.zoneEditing && root.error.length === 0 && Cam.values.previewEnabled
+            visible: !root.zoneEditing
+            pausedOnly: root.error.length > 0 || !Cam.values.previewEnabled
             onOpenArea: root.openArea()
         }
-        }
-        Item { Layout.fillWidth: true }
-        Rectangle { // preview bar
-            id: bar
-            Layout.alignment: Qt.AlignTop
-            readonly property bool hovered: barHover.hovered
-            HoverHandler { id: barHover }
-            implicitHeight: 34
-            implicitWidth: barRow.implicitWidth + 8
-            radius: 17
-            color: Theme.overlay
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.1)
-            RowLayout {
-                id: barRow
-                anchors.centerIn: parent
-                spacing: 2
-                AbstractButton {
-                    id: qualityBtn
-                    implicitHeight: 28
-                    implicitWidth: qRow.implicitWidth + 20
-                    hoverEnabled: true
-                    focusPolicy: Qt.StrongFocus
-                    Accessible.name: qsTr("Preview quality: %1").arg(qText.text)
-                    onClicked: qualityMenu.popup(qualityBtn, 0, qualityBtn.height + 6)
-                    Tip { visible: qualityBtn.hovered && !qualityMenu.visible; text: qsTr("Resolution and frame rate of this preview only; Zoom, OBS and other apps choose their own.") }
-                    background: Rectangle {
-                        radius: 14
-                        color: qualityBtn.hovered || qualityMenu.visible ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
-                        border.width: qualityBtn.visualFocus ? 2 : 0
-                        border.color: Theme.accentText
+    }
+    Rectangle { // preview bar
+        id: bar
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 14
+        visible: !Cam.values.asleep
+        readonly property bool hovered: barHover.hovered
+        HoverHandler { id: barHover }
+        implicitHeight: 34
+        implicitWidth: barRow.implicitWidth + 8
+        radius: 17
+        color: Theme.overlay
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.1)
+        RowLayout {
+            id: barRow
+            anchors.centerIn: parent
+            spacing: 2
+            AbstractButton {
+                id: qualityBtn
+                implicitHeight: 28
+                implicitWidth: qRow.implicitWidth + 20
+                leftPadding: 10
+                rightPadding: 10
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: qsTr("Preview quality: %1").arg(qText.text)
+                onClicked: qualityMenu.popup(qualityBtn, 0, qualityBtn.height + 6)
+                Tip { visible: qualityBtn.hovered && !qualityMenu.visible; text: qsTr("Resolution and frame rate of this preview only; Zoom, OBS and other apps choose their own.") }
+                background: Rectangle {
+                    radius: 14
+                    color: qualityBtn.hovered || qualityMenu.visible ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+                    border.width: qualityBtn.visualFocus ? 2 : 0
+                    border.color: Theme.accentText
+                }
+                contentItem: RowLayout {
+                    id: qRow
+                    spacing: 6
+                    Text {
+                        id: qText
+                        // What's running; before the picture starts, what was chosen.
+                        text: root.currentLabel.length === 0 ? (root.picked !== null ? Platform.formatLabel(root.picked.w, root.picked.h, root.picked.fps) : qsTr("Auto"))
+                            : root.autoQuality ? qsTr("Auto · %1").arg(root.currentLabel) : root.currentLabel
+                        color: "#e8edf4"
+                        font.family: Theme.font
+                        font.pixelSize: Theme.small
+                        font.weight: Font.Medium
                     }
-                    contentItem: RowLayout {
-                        id: qRow
-                        spacing: 6
-                        Text {
-                            id: qText
-                            // What's running; before the picture starts, what was chosen.
-                            text: root.currentLabel.length === 0 ? (root.picked !== null ? Platform.formatLabel(root.picked.w, root.picked.h, root.picked.fps) : qsTr("Auto"))
-                                : root.autoQuality ? qsTr("Auto · %1").arg(root.currentLabel) : root.currentLabel
-                            color: "#e8edf4"
-                            font.family: Theme.font
-                            font.pixelSize: Theme.small
-                            font.weight: Font.Medium
-                        }
-                        Icon { name: "chevron-down"; size: 12; color: "#d5dce6" }
-                    }
+                    Icon { name: "chevron-down"; size: 12; color: "#d5dce6" }
                 }
-                PreviewLockButton { id: lockBtn; preview: root }
-                BarIcon {
-                    iconName: "grid"
-                    active: Cam.values.showGrid
-                    tip: Cam.values.showGrid ? qsTr("Hide the framing grid") : qsTr("Show a rule-of-thirds grid")
-                    onClicked: Cam.set("showGrid", !Cam.values.showGrid)
-                }
-                BarIcon {
-                    iconName: Cam.values.previewEnabled ? "eye" : "eye-off"
-                    active: !Cam.values.previewEnabled
-                    tip: Cam.values.previewEnabled ? qsTr("Free the camera for other apps: turns the preview off, so a call or OBS can use the video") : qsTr("Turn the preview on")
-                    onClicked: Cam.set("previewEnabled", !Cam.values.previewEnabled)
-                }
+            }
+            PreviewLockButton { id: lockBtn; preview: root }
+            BarIcon {
+                iconName: "grid"
+                active: Cam.values.showGrid
+                tip: Cam.values.showGrid ? qsTr("Hide the framing grid") : qsTr("Show a rule-of-thirds grid")
+                onClicked: Cam.set("showGrid", !Cam.values.showGrid)
+            }
+            BarButton { // the camera's video goes to one app at a time
+                readonly property bool on: Cam.values.previewEnabled
+                iconName: on ? "eye-off" : "eye"
+                text: root.width < 700 ? "" : on ? qsTr("Free for calls") : qsTr("Show preview")
+                tip: on ? qsTr("Turns this preview off, so a call or OBS can use the camera's video. Tracking, aiming and presets keep working.") : qsTr("Turn the preview on")
+                Accessible.name: on ? qsTr("Free the camera for calls") : qsTr("Show the preview")
+                onClicked: Cam.set("previewEnabled", !on)
             }
         }
     }
@@ -492,6 +495,7 @@ Rectangle {
     Rectangle {
         z: 4 // covers everything else on the picture
         anchors.fill: parent
+        radius: root.radius
         color: Qt.rgba(0.02, 0.03, 0.04, 0.94)
         visible: opacity > 0
         opacity: Cam.values.asleep ? 1 : 0
@@ -544,6 +548,38 @@ Rectangle {
     }
     PreviewDock { id: dockBox; preview: root }
 
+    component BarButton: AbstractButton { // an icon with a word or two
+        id: bb
+        property string iconName: ""
+        property string tip: ""
+        implicitWidth: bbRow.implicitWidth + 18
+        implicitHeight: 28
+        leftPadding: 9
+        rightPadding: 9
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Tip { visible: bb.hovered; text: bb.tip }
+        background: Rectangle {
+            radius: 14
+            color: bb.hovered ? Qt.rgba(1, 1, 1, 0.26) : Qt.rgba(1, 1, 1, 0.16)
+            border.width: bb.visualFocus ? 2 : 0
+            border.color: Theme.accentText
+        }
+        contentItem: Row {
+            id: bbRow
+            spacing: 6
+            Icon { name: bb.iconName; size: 15; color: "#e8edf4"; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                visible: text.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: bb.text
+                color: "#e8edf4"
+                font.family: Theme.font
+                font.pixelSize: Theme.small
+                font.weight: Font.Medium
+            }
+        }
+    }
     component BarIcon: AbstractButton {
         id: bi
         property string iconName: ""

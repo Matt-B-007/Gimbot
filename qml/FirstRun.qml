@@ -6,18 +6,15 @@ import QtQuick.Layouts
 import Gimbot
 
 // The first run: one question ("What will you mostly use it for?") that sets
-// a sensible tracking mode and follow style, then an offer to save the view
-// as the first preset. The full tour stays in Help.
+// a sensible tracking mode and follow style. What to do next is a card beside
+// the picture (SetupCard), so it doesn't cover it. The full tour stays in Help.
 Sheet {
     id: root
-    title: step === 0 ? qsTr("Welcome to Gimbot") : qsTr("You're set up")
+    title: qsTr("Welcome to Gimbot")
     iconName: "target"
     maxWidth: 560
     closePolicy: Popup.CloseOnEscape
-    property int step: 0
-    property int picked: -1
-    signal saveFirstPreset()
-    signal finished()
+    signal chosen(string done) // what the answer set, in words
 
     // What each answer sets: mode (2 = Person), framing (1 = upper body) and
     // follow style (0 Balanced, 1 Room above head, 2 Quick).
@@ -32,22 +29,19 @@ Sheet {
 
     function choose(i) {
         const u = uses[i]
-        picked = i
         Cam.set("trackStyle", u.style)
         Cam.set("framing", u.framing)
         Cam.set("mode", u.mode)
-        step = 1
+        finish()
+        chosen(u.done)
     }
     function finish() {
         Cam.set("tourDone", true) // the tour doesn't start by itself any more
         close()
-        finished()
     }
-    onOpened: { step = 0; picked = -1 }
 
     Text {
         Layout.fillWidth: true
-        visible: root.step === 0
         text: qsTr("What will you mostly use it for?")
         color: Theme.text
         font.family: Theme.font
@@ -55,12 +49,11 @@ Sheet {
         font.weight: Font.Medium
     }
     Repeater {
-        model: root.uses // fixed: hidden on the second step, never rebuilt
+        model: root.uses
         delegate: AbstractButtonLike {
             id: use
             required property var modelData
             required property int index
-            visible: root.step === 0
             Layout.fillWidth: true
             implicitHeight: 62
             Accessible.name: modelData.name + ". " + modelData.detail
@@ -89,7 +82,6 @@ Sheet {
     }
     Text {
         Layout.fillWidth: true
-        visible: root.step === 0
         text: qsTr("You can change all of this later. The full tour is in Help.")
         color: Theme.textMuted
         font.family: Theme.font
@@ -97,59 +89,11 @@ Sheet {
         wrapMode: Text.WordWrap
     }
 
-    // Step 2: what was set, the first preset, and where the tips are.
-    Text {
-        Layout.fillWidth: true
-        visible: root.step === 1
-        text: root.picked >= 0 ? root.uses[root.picked].done : ""
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontSize
-        wrapMode: Text.WordWrap
-        lineHeight: 1.15
-    }
-    Text {
-        Layout.fillWidth: true
-        visible: root.step === 1
-        text: qsTr("Point the camera where you like it (double-click the picture, or use the aim pad), then save it as a preset to come back to with one click.")
-        color: Theme.textMuted
-        font.family: Theme.font
-        font.pixelSize: Theme.small + 1
-        wrapMode: Text.WordWrap
-        lineHeight: 1.15
-    }
-    RowLayout {
-        visible: root.step === 1
-        spacing: 8
-        Kbd { text: "?" }
-        Text {
-            text: qsTr("Tips and shortcuts, any time")
-            color: Theme.textMuted
-            font.family: Theme.font
-            font.pixelSize: Theme.small + 1
-        }
-    }
-
     buttons: [
         Btn {
-            visible: root.step === 0
             text: qsTr("Skip")
             variant: "ghost"
             onClicked: root.finish()
-        },
-        Btn {
-            visible: root.step === 1
-            text: qsTr("Done")
-            variant: "ghost"
-            onClicked: root.finish()
-        },
-        Btn {
-            visible: root.step === 1
-            text: qsTr("Save this view as your first preset")
-            iconName: "plus"
-            variant: "primary"
-            enabled: Cam.connected && Cam.presets.length < Cam.maxPresets
-            onClicked: { root.finish(); root.saveFirstPreset() }
         }
     ]
 }

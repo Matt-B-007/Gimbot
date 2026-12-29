@@ -4,19 +4,14 @@ import QtQml.Models
 import QtQuick.Layouts
 import Gimbot
 
-// App bar: logo, camera chip, profile switcher, command search, sleep, help
-// and settings.
+// The Studio page's top bar: camera chip, profile switcher, command search,
+// sleep, the sleep timer, and an update when one is ready.
 RowLayout {
     id: root
     property bool hideUpdate: false // the README pictures show no pending update
     signal openPalette()
-    signal openSettings()
     signal openProfiles()
     signal saveProfile()
-    signal openTour()
-    signal openReport()
-    signal openAbout()
-    signal openShortcuts()
     signal openUpdate()
     spacing: 10
     // Icons only in a narrow window. Decided from the room the page gives it
@@ -28,9 +23,13 @@ RowLayout {
     // the wide button sizes.
     property real room: width
     property bool compactBar: false
-    onRoomChanged: compactTimer.restart()
-    Component.onCompleted: compactBar = room < 980
-    Timer { id: compactTimer; interval: 0; onTriggered: root.compactBar = root.room < 980 }
+    // What the full buttons need: more while an update or a profile shows.
+    readonly property bool updateShown: !hideUpdate && Updater.state === "available" && Updater.installState === "idle"
+    readonly property real fullWidth: 990 + (updateShown ? 130 : 0) + (Cam.activeProfile.length > 0 ? 70 : 0)
+    readonly property bool wantCompact: room < fullWidth
+    onWantCompactChanged: compactTimer.restart()
+    Component.onCompleted: compactBar = wantCompact
+    Timer { id: compactTimer; interval: 0; onTriggered: root.compactBar = root.wantCompact }
 
     Text { // the logo lives in the strip on the left now
         text: qsTr("Studio")
@@ -95,8 +94,8 @@ RowLayout {
         Layout.minimumWidth: root.compactBar ? 44 : 140
         implicitHeight: 36
         onClicked: root.openPalette()
-        Accessible.name: qsTr("Search commands")
-        Tip { visible: search.hovered && root.compactBar; text: qsTr("Search commands"); shortcut: "Ctrl K" }
+        Accessible.name: qsTr("Search commands and settings")
+        Tip { visible: search.hovered && root.compactBar; text: qsTr("Search commands and settings"); shortcut: "Ctrl K" }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 12
@@ -105,7 +104,7 @@ RowLayout {
             Icon { name: "search"; size: 15; color: Theme.textMuted }
             Text {
                 visible: !root.compactBar
-                text: qsTr("Search commands")
+                text: qsTr("Search")
                 color: Theme.textMuted
                 font.family: Theme.font
                 font.pixelSize: Theme.small + 1
@@ -129,7 +128,7 @@ RowLayout {
     Btn { // the sleep timer: its own button, apart from Sleep
         id: sleepMenuBtn
         readonly property int minutes: Math.round(Cam.values.sleepTimer / 60)
-        text: root.compactBar ? "" : minutes <= 0 ? qsTr("Off") : minutes >= 60 ? qsTr("%1 h").arg(minutes / 60) : qsTr("%1 min").arg(minutes)
+        text: root.compactBar ? "" : minutes <= 0 ? qsTr("Timer: off") : minutes >= 60 ? qsTr("Timer: %1 h").arg(minutes / 60) : qsTr("Timer: %1 min").arg(minutes)
         iconName: "clock"
         variant: "ghost"
         compact: true
@@ -144,22 +143,21 @@ RowLayout {
         id: sleepMenu
         MenuEntry { text: qsTr("Sleep when unused for"); kind: "heading"; showCheck: true; enabled: false }
         Instantiator {
-            readonly property var seconds: [0, 300, 600, 1800, 3600]
-            model: [qsTr("Never"), qsTr("5 minutes"), qsTr("10 minutes"), qsTr("30 minutes"), qsTr("1 hour")]
+            model: Names.sleepTimes
             delegate: MenuEntry {
                 required property int index
                 required property string modelData
                 text: modelData
                 showCheck: true
-                selected: Cam.values.sleepTimer === [0, 300, 600, 1800, 3600][index]
-                onTriggered: Cam.set("sleepTimer", [0, 300, 600, 1800, 3600][index])
+                selected: Cam.values.sleepTimer === Names.sleepSeconds[index]
+                onTriggered: Cam.set("sleepTimer", Names.sleepSeconds[index])
             }
             onObjectAdded: (index, object) => sleepMenu.insertItem(index + 1, object)
             onObjectRemoved: (index, object) => sleepMenu.removeItem(object)
         }
     }
     Btn { // shown while an update is ready; opens the update dialog
-        visible: !root.hideUpdate && Updater.state === "available" && Updater.installState === "idle"
+        visible: root.updateShown
         text: root.compactBar ? "" : qsTr("Update ready")
         iconName: "download"
         variant: "secondary"

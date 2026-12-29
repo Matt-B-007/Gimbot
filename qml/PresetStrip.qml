@@ -45,7 +45,6 @@ ColumnLayout {
             id: startGlide
             implicitWidth: 170
             enabled: Cam.connected
-            Flash { key: "smoothness" }
         }
     }
 
@@ -75,7 +74,7 @@ ColumnLayout {
                 corner: 14
                 readonly property bool isStart: Cam.values.startupPreset === modelData.id
                 Accessible.name: isStart ? qsTr("Go to preset %1, where the camera starts").arg(modelData.name) : qsTr("Go to preset %1").arg(modelData.name)
-                onClicked: Cam.goToPreset(modelData.id)
+                onClicked: if (!Cam.values.asleep) Cam.goToPreset(modelData.id)
                 // How long the trip takes at the current Preset speed. Where the
                 // camera is and the speed are passed in so the text updates
                 // as they change.
@@ -83,15 +82,15 @@ ColumnLayout {
                     const seconds = Cam.glideSeconds(modelData.id)
                     if (seconds < 0) return qsTr("Goes there at the camera's top speed")
                     if (seconds < 0.5) return qsTr("The camera is already about here")
-                    return qsTr("About %1 s at %2").arg(Math.max(1, Math.round(seconds))).arg(startGlide.names[Math.max(0, Math.min(3, level))])
+                    return qsTr("About %1 s at %2").arg(Math.max(1, Math.round(seconds))).arg(Names.presetSpeeds[Math.max(0, Math.min(3, level))])
                 }
                 Tip {
                     visible: card.hovered && !drag.active && Cam.connected
-                    text: card.hovered ? card.tripText(Cam.pan, Cam.tilt, Cam.values.smoothness) : ""
+                    text: Cam.values.asleep ? qsTr("Wake the camera to use its presets") : card.hovered ? card.tripText(Cam.pan, Cam.tilt, Cam.values.smoothness) : ""
                 }
                 // Drag to reorder.
                 z: drag.active ? 10 : 0
-                opacity: drag.active ? 0.85 : 1
+                opacity: Cam.values.asleep ? 0.5 : drag.active ? 0.85 : 1
                 transform: Translate { x: drag.active ? drag.activeTranslation.x : 0; y: drag.active ? drag.activeTranslation.y : 0 }
                 DragHandler {
                     id: drag
@@ -216,7 +215,8 @@ ColumnLayout {
             Layout.alignment: Qt.AlignTop
             Layout.preferredHeight: root.cardHeight
             corner: 14
-            enabled: Cam.connected
+            enabled: Cam.connected && !Cam.values.asleep
+            opacity: enabled ? 1 : 0.5
             onClicked: root.saveRequested()
             background: Rectangle {
                 radius: 14

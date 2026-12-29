@@ -8,9 +8,11 @@ import Gimbot
 // on the picture leave the camera alone (the aim pad and keys still work).
 AbstractButton { // aiming lock
     id: lockBtn
-    required property var preview // the Preview it belongs to (not typed: they\'d depend on each other)
+    required property var preview // the Preview it belongs to (not typed: they'd depend on each other)
     implicitHeight: 28
     implicitWidth: lockRow.implicitWidth + 18
+    leftPadding: 9
+    rightPadding: 9
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     checkable: true

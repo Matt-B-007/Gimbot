@@ -51,11 +51,11 @@ see the note at the top of each.
 - **Tracking switch** on the main screen, plus person (full body, upper body, close-up), group, hand, desk and whiteboard modes, field of view and follow style (Balanced, Room above head, Quick). Moving the camera by hand pauses tracking with a clear **Resume** button (or resume automatically)
 - **One steering speed**: the dial, the arrow keys and dragging the picture all turn the camera at the Steering speed the way you point (Shift for fine moves), slowing as you zoom in so the picture moves at the same pace. It's shown in degrees per second and how long edge to edge takes, and **Check the speeds** in Settings times the camera so those numbers are true; and a Preset speed for presets, double-click and Recenter: Fast, Normal 60°/s, Smooth 30°/s or Cinematic 12°/s, with each preset's trip time on hover
 - **Preview quality**: every size and frame rate the camera offers, one row per size with its rates as buttons (1080p at 60, 30, 25, 24, 20 or 15 fps…), grouped widescreen (16:9) and 4:3. For rates Qt can't ask for, Gimbot reads the video itself; if that ever fails it falls back to the size's usual rate and says so
-- **Aim pad**: drag the circle to move (a little is slow, to the edge is fast; let go to stop), with the live angle beside it. Up is up and right is right everywhere, with a two-step direction check if your camera disagrees
-- **Main screen** has what you change during a call: white balance chips, focus and exposure (auto/manual), gestures, voice commands, tracking area, and a profile switcher
-- **Presets** with thumbnails, Ctrl+1–3 (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, and "Start here" to make one where the camera starts (it gets a Start badge)
-- **Settings that are in two places say so**: "Also on the Studio page" takes you to the other copy and outlines it, and a small broadcast sign marks what changes the picture for every app, not just the preview
-- **Plays well with other apps**: if a call or OBS has the camera, Gimbot says which one (and how to share it through OBS's Virtual Camera); one click frees the camera, from the picture or the tray
+- **Aim pad**: drag the circle to move at one steady speed (hold Shift for a quarter of it; let go to stop), with the live angle and speed beside it. Up is up and right is right everywhere, with a two-step direction check if your camera disagrees
+- **Studio page** has what you change during a call: tracking and framing, the aim pad and zoom, white balance, focus and exposure (auto/manual), presets, and a profile switcher. Every image control is there, beside the picture; gestures, voice commands and the rest are in Settings
+- **Presets** with thumbnails, Ctrl+1–3 to go to one or save to the next empty place (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, "Start here" to make one where the camera starts, and a choice of what tracking does there (keep following you, or stay) (it gets a Start badge)
+- **Settings that are in two places say so**, once per section: a link takes you to the card on the Studio page and outlines it, and a small broadcast sign marks what changes the picture for every app, not just the preview
+- **Plays well with other apps**: if a call or OBS has the camera, Gimbot says which one (and how to share it through OBS's Virtual Camera); **Free for calls** on the picture, or the tray menu, frees the camera in one click
 - **Notices on the picture** only when something needs saying (tracking paused, manual focus, mirrored…), each with the button that deals with it
 - **Tracking area drawn on the picture**: drag its corners, or the ends of a bar showing the whole turning range for areas wider than the picture
 - **Camera states** with a clear next step: no camera, another app using the video, asleep (with the sleep picture choice), preview off
@@ -65,7 +65,7 @@ see the note at the top of each.
 - **Every Tiny 2 setting in the SDK**, in four groups (Camera, Tracking, Sleep, Gimbot): tracking area, startup position and mode, sleep timer, sleep picture, microphone during sleep, automatic mic volume, voice commands and language, field of view, exposure/shutter, focus, white balance presets and temperature, brightness/contrast/saturation/sharpness/hue, anti-flicker, HDR, mirror, zoom speed, gestures, reverse pan, guide light, factory reset
 - **Profiles**: save whole setups ("Meetings", "Streaming"), switch in one click, import/export
 - **Automatic camera detection**: plug in and it connects; unplug and it waits
-- **Ctrl+K command search**, light/dark theme, optional Plasma accent color
+- **Ctrl+K search** for every command and setting, light/dark theme, optional Plasma accent color
 - **Tray icon** and **system-wide shortcuts** (KDE), start at login, stays out of the way
 - **Report a problem**: saves or copies a report with versions and a log (personal details hidden); nothing is sent automatically
 - **Updates from inside the app** for normal or beta releases, and **Uninstall** from Settings

@@ -11,6 +11,7 @@ Card {
     title: qsTr("Aim")
     moreKey: "moreAim"
     openKey: "aimOpen"
+    flashKey: "aim"
     summary: qsTr("Pan %1 · Tilt %2 · Zoom %3").arg(fmt(shownPan)).arg(fmt(shownTilt)).arg(zoomText)
     readonly property string zoomText: (Math.round((1 + (zoomSteps.maxZoom - 1) * Cam.values.zoom / 100) * 10) / 10).toFixed(1) + "×"
     readonly property bool usable: Cam.connected && !Cam.values.asleep
@@ -28,8 +29,6 @@ Card {
     readonly property real shownPan: Cam.pan
     readonly property real shownTilt: Cam.tilt
 
-    // The camera turns 240 degrees from one side to the other.
-    function edgeSeconds(speed) { return speed > 0 ? Math.round(240 / speed * 10) / 10 : 0 }
     function fmt(v) { return (v > 0.05 ? "+" : "") + v.toFixed(1) + "°" }
 
     RowLayout {
@@ -107,16 +106,7 @@ Card {
     }
 
     // The one speed of the dial, the arrow keys and dragging the picture.
-    SliderRow {
-        Layout.fillWidth: true
-        label: qsTr("Steering speed")
-        flashKey: "gimbalSpeed"
-        from: 5; to: 90; stepSize: 5
-        value: Cam.values.gimbalSpeed
-        valueText: qsTr("%1°/s · edge to edge in %2 s").arg(Cam.values.gimbalSpeed).arg(root.edgeSeconds(Cam.values.gimbalSpeed))
-        tip: qsTr("The one speed for the dial, the arrow keys and dragging the picture (hold Shift for a quarter). Slower when zoomed in, so the picture moves at the same pace. Presets and double-click use Preset speed. Also in Settings › Camera › Movement and zoom.")
-        onMoved: (x) => Cam.set("gimbalSpeed", Math.round(x))
-    }
+    SteeringSpeedRow { Layout.fillWidth: true }
 
     more: [
         ZoomSpeedRow { Layout.fillWidth: true }

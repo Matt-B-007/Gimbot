@@ -3,20 +3,19 @@ import QtQuick
 import QtQuick.Controls
 import Gimbot
 
-// "Also on the Studio page": a setting that is in both places says so, and
-// takes you to the other copy, which flashes.
+// "… also on the Studio page": a section whose settings are in both places
+// says so once, and takes you to the card there, which flashes.
 AbstractButton {
     id: root
-    property string key: ""          // the setting, as Flash names it
-    property string page: "studio"   // where the other copy is
-    text: page === "studio" ? qsTr("Also on the Studio page") : qsTr("Also in Settings")
+    property string key: "" // the card: "tracking" or "aim"
+    text: qsTr("Also on the Studio page")
     implicitWidth: label.implicitWidth
     implicitHeight: label.implicitHeight + 2
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     Accessible.role: Accessible.Link
     Accessible.name: root.text
-    onClicked: Highlight.goTo(root.page, root.key)
+    onClicked: Highlight.goTo(root.key)
     background: Rectangle {
         radius: 3
         color: "transparent"

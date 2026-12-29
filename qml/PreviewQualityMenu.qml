@@ -8,7 +8,7 @@ import Gimbot
 // frame rates as buttons, grouped 16:9, then 4:3. For this window only.
 StyledMenu {
     id: qualityMenu
-    required property var preview // the Preview it belongs to (not typed: they\'d depend on each other)
+    required property var preview // the Preview it belongs to (not typed: they'd depend on each other)
     // Auto first, then each size the camera offers with its frame
     // rates as buttons, grouped 16:9, then 4:3.
     Instantiator {

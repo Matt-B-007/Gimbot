@@ -3,11 +3,6 @@
 // and reset, and profiles.
 #include "controller.hpp"
 #include "controller_internal.hpp"
-#include "settingsstore.hpp"
-
-#include <QFileInfo>
-
-#include "commands.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -16,7 +11,6 @@
 #include <QJsonObject>
 #include <QMetaObject>
 #include <QStandardPaths>
-#include <QThread>
 #include <QUrl>
 
 #include <algorithm>
@@ -117,9 +111,52 @@ void Controller::goToPreset(int id)
 {
     leaveTracking();
     const auto level = static_cast<t2::Smoothness>(std::clamp(m_values["smoothness"].toInt(), 0, 3));
-    const float speed = t2::glideSpeed(level);
+    const float speed = glide();
     const int zoomSpeed = t2::glideZoomSpeed(level);
     call("move", tr("the preset"), [id, speed, zoomSpeed](Camera &c) { return c.glideToPreset(id, speed, zoomSpeed); });
+    if (!m_trackingPaused) return; // wasn't tracking: nothing to go back to
+    for (const auto &p : m_presets)
+        if (p.toMap()["id"].toInt() == id) m_heldPreset = p.toMap()["name"].toString();
+    emit trackingPausedChanged();
+    const int after = m_values["presetFollow"].toInt();
+    if (after != 0) m_resumeTimer.stop(); // your answer for presets, not "Resume tracking by itself"
+    if (after == 1) followOnArrival();
+}
+
+void Controller::followAfterPreset(bool follow)
+{
+    set("presetFollow", follow ? 1 : 2);
+    if (m_heldPreset.isEmpty()) return;
+    m_resumeTimer.stop();
+    if (follow)
+        followOnArrival();
+    else
+        m_arrivalTimer.stop();
+}
+
+void Controller::followOnArrival()
+{
+    m_tripPos.reset();
+    m_tripTime.start();
+    m_arrivalTimer.start();
+}
+
+void Controller::checkArrival()
+{
+    if (m_heldPreset.isEmpty() || !m_connected || m_values["asleep"].toBool()) return m_arrivalTimer.stop();
+    m_worker.postLatest("arrival", [this] {
+        t2::GimbalPos p{};
+        const bool ok = m_cam && m_cam->position(p);
+        QMetaObject::invokeMethod(this, [this, p, ok] {
+            if (!m_arrivalTimer.isActive()) return; // moved or answered meanwhile
+            // Stopped between two looks: it's there. The first second is
+            // left out, while it may not have started turning yet.
+            const bool still =
+                ok && m_tripPos && std::abs(p.pitch - m_tripPos->pitch) < 0.3 && std::abs(p.yaw - m_tripPos->yaw) < 0.3;
+            if (ok) m_tripPos = p;
+            if ((still && m_tripTime.elapsed() > 1000) || m_tripTime.elapsed() > 20000) resumeTracking();
+        });
+    });
 }
 
 void Controller::goToPresetIndex(int index)

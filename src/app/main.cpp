@@ -304,6 +304,7 @@ int main(int argc, char *argv[])
                                    "connect",
                                    "tour",
                                    "firstrun",
+                                   "setup",
                                    "directions",
                                    "uninstall",
                                    "shortcuts",

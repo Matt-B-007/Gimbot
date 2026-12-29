@@ -22,6 +22,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 8
     radius: pill ? height / 2 : Theme.radius
     color: onVideo ? Theme.overlay : Theme.sunken
+    opacity: enabled ? 1 : 0.5 // looks switched off when it is
     border.width: onVideo ? 1 : 0
     border.color: Qt.rgba(1, 1, 1, 0.1)
     Accessible.role: Accessible.PageTabList

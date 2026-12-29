@@ -91,7 +91,7 @@ ColumnLayout {
         }
         SettingRow {
             label: qsTr("Show live preview")
-            description: qsTr("Turn off to leave the camera's video free for other apps")
+            description: qsTr("Turn off to leave the camera's video free for calls and other apps")
             Toggle { checked: group.page.v.previewEnabled; onToggled: Cam.set("previewEnabled", checked) }
         }
 
@@ -109,6 +109,7 @@ ColumnLayout {
         }
         SettingRow {
             visible: Platform.kdeIntegration
+            searchable: Platform.kdeIntegration
             label: qsTr("Keyboard shortcuts")
             description: qsTr("Assign keys that work in any app in System Settings › Shortcuts › Gimbot")
             Btn { text: qsTr("Open"); iconName: "external"; compact: true; onClicked: Platform.openUrl("systemsettings://kcm_keys") }
@@ -134,6 +135,7 @@ ColumnLayout {
         }
         SettingRow {
             visible: Updater.configured && group.page.v.updateChannel > 0
+            searchable: false // "Check for updates" is a command
             label: Updater.state === "checking" ? qsTr("Checking…")
                  : Updater.state === "available" ? qsTr("Version %1 is available").arg(Updater.latestVersion)
                  : Updater.state === "upToDate" ? qsTr("You're up to date (%1)").arg(Platform.version)
@@ -177,6 +179,7 @@ ColumnLayout {
         }
         SettingRow { // AUR installs update through the AUR helper
             visible: Updater.installType === "aur"
+            searchable: Updater.installType === "aur"
             label: qsTr("Update from the AUR")
             showDescription: true
             description: qsTr("Run this in a terminal: %1").arg(Updater.aurCommand)
@@ -189,6 +192,7 @@ ColumnLayout {
         }
         SettingRow {
             visible: Updater.canInstall && Updater.previousVersion.length > 0
+            searchable: Updater.canInstall && Updater.previousVersion.length > 0
             label: qsTr("Go back to Gimbot %1").arg(Updater.previousVersion)
             description: qsTr("Reinstall the version you had before the last update, if this one misbehaves. Your settings stay.")
             Btn {
@@ -291,7 +295,7 @@ ColumnLayout {
         title: qsTr("Reset and remove")
         SettingRow {
             label: qsTr("Reset tracking settings")
-            description: qsTr("Upper body, standard style, wide view, auto zoom on. You can undo this.")
+            description: qsTr("Upper body, Balanced style, wide view, auto zoom on. You can undo this.")
             Btn { text: qsTr("Reset tracking"); iconName: "refresh"; variant: "ghost"; compact: true; enabled: group.page.connected; onClicked: Cam.resetTracking() }
         }
         SettingRow {

@@ -15,6 +15,7 @@ ComboBox {
     font.family: Theme.font
     font.pixelSize: Theme.fontSize
     hoverEnabled: true
+    opacity: enabled ? 1 : 0.55 // looks switched off when it is, like the buttons
 
     contentItem: Text {
         leftPadding: 12

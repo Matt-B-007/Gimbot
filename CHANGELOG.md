@@ -3,6 +3,66 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.25 (2026-12-29)
+One place for each thing.
+- **Image controls are only on the Studio page,** beside the picture, so you
+  can see what they do. Settings › Camera › Image has a button that opens
+  them. They were in both places, and the preview is off while Settings shows.
+- **Tracking in one card:** what to follow (Person, Group, Hand, Desk,
+  Whiteboard) is now in the Tracking card too, with the switch and framing.
+  The Follow row on the picture still works and always shows the same choice.
+- **Search finds every image control,** including Anti-flicker, which it
+  missed, and by everyday words such as "dark", "blurry" or "stripes".
+
+## 0.1.0-beta.24 (2026-12-29)
+Smoother everyday use, from a walk through the app as a new user.
+- **Free for calls:** the small eye on the picture is now a button that says
+  what it does. The first-run steps and the tour mention it.
+- **Presets while tracking:** the picture says "Holding preset: Desk" and asks
+  once: Keep following me (tracking comes back when the camera gets there) or
+  Stay here. It remembers; change it in Settings › Tracking › After going to
+  a preset.
+- **Resume is there during a call too:** the paused notice used to disappear
+  when the preview was off or another app had the picture.
+- **Search finds settings,** not only commands: type "brightness" or
+  "gesture". Image settings open on the Studio page, beside the picture; the
+  others open in Settings with the one you picked outlined.
+- **First run:** what to do next is a card beside the picture instead of a
+  window over it, so you can point the camera while you read it.
+- **Mid-size windows:** the top bar no longer cuts off "Update ready", the
+  presets stay visible under the picture, and the controls stay beside it in
+  narrower windows. The double-click hint keeps clear of the Follow row.
+- **Clearer:** the sleep timer says "Timer: off", the two Check buttons say
+  what they check, everything that can't be used while the camera sleeps is
+  dimmed, and "Hide the preview" is easier to read.
+
+## 0.1.0-beta.23 (2026-12-28)
+Repairs and tidying after a full review of beta.22. No new features.
+- **Slow diagonal moves keep their angle.** At low speeds, zoomed in or with
+  Shift held, the smaller of the two directions could be dropped, so the
+  camera only went sideways or didn't start.
+- **The speeds shown are what the camera does.** Slow moves show a decimal
+  instead of 0°/s. Steering speed says how fast it is at the current zoom.
+  If your camera turns slower than asked (Check the speeds), the numbers stop
+  at what it can reach, and diagonals keep their angle there too.
+- **Preset speed's correction reaches presets.** Check the speeds corrected
+  Recenter and double-click but not going to a preset.
+- **Check the speeds can be stopped,** with its button or by steering, a
+  preset, a tracking mode or sleep. Quitting no longer waits for it.
+- **While tracking is paused** the Follow row keeps the mode marked, like the
+  Tracking switch, instead of showing Off.
+- **Ctrl+1–3 on an empty place saves the view there,** as the strip shows.
+- **Things line up:** card buttons sit at the right edge, the folded Aim and
+  Image cards stay on one line, columns in Settings are equal widths, the
+  right-hand cards keep their place when the scroll bar shows, the tabs in a
+  narrow window share its width, and the quality button's text is centred.
+- **One name for each thing:** Face focus, Face exposure, Manual focus, Reset
+  image, "Sleep when unused for", and the tracking area's edges are called
+  the same on the Studio page and in Settings.
+- **"Also on the Studio page"** is said once per section, not on every line.
+- **Under the hood:** names used in several places live in one file; unused
+  code, icons and includes are gone; CI now checks with shellcheck 0.12.
+
 ## 0.1.0-beta.22 (2026-12-23)
 Steering at one speed, and the fixes found since beta.21.
 - **One steering speed.** The dial, the arrow keys and dragging the picture

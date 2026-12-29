@@ -442,7 +442,7 @@ void Platform::rebuildMenu()
         sleep->setChecked(asleep);
         // The preview off: the camera's video is free for a call or OBS.
         const bool free = !v.value("previewEnabled", true).toBool();
-        auto *freeCam = m_menu->addAction(tr("Free the camera for other apps"), this,
+        auto *freeCam = m_menu->addAction(tr("Free the camera for calls and other apps"), this,
                                           [this, free] { m_cam->set("previewEnabled", free); });
         freeCam->setCheckable(true);
         freeCam->setChecked(free);

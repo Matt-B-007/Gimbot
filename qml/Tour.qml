@@ -11,13 +11,13 @@ Popup {
     property int step: 0
     readonly property var steps: [
         { target: "tracking", title: qsTr("Tracking"),
-          text: qsTr("This switch turns tracking on and off. Pick what to follow (Person, Group, Hand…), or Off, on the bar at the bottom of the picture.") },
+          text: qsTr("This switch turns tracking on and off, and Follow under it picks who or what (Person, Group, Hand…). The bar on the picture is the quick way to the same choice.") },
         { target: "preview", title: qsTr("Point the camera"),
-          text: qsTr("Double-click anywhere in the picture to point the camera there. Press and drag to steer, scroll to zoom. The arrow keys work too.") },
+          text: qsTr("Double-click anywhere in the picture to point the camera there. Press and drag to steer, scroll to zoom. The arrow keys work too. “Free for calls” lets a call app use the camera.") },
         { target: "presets", title: qsTr("Presets"),
           text: qsTr("Save the current view and come back to it with one click, or with Ctrl+1, 2, 3. The camera holds three.") },
         { target: "bar", title: qsTr("Find anything"),
-          text: qsTr("Press Ctrl+K to search every command. Help, the ? at the bottom left, has this tour, tips and shortcuts, and bug reports.") }
+          text: qsTr("Press Ctrl+K to search every command and setting. Help, the ? at the bottom left, has this tour, tips and shortcuts, and bug reports.") }
     ]
     readonly property Item target: targets ? targets[steps[step].target] : null
     readonly property rect hole: {

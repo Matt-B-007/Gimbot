@@ -17,11 +17,11 @@ ColumnLayout {
         navGroup: "tracking"
         title: qsTr("Tracking")
         help: qsTr("How the camera behaves while it follows you.")
+        AlsoLink { key: "tracking"; text: qsTr("Follow style, framing and auto zoom are also on the Studio page") }
         SettingRow {
             label: qsTr("Follow style")
             description: qsTr("How the camera keeps you in the picture")
             showDescription: true
-            alsoKey: "trackStyle"
             Segmented {
                 options: Names.styles
                 tips: Names.styleTips
@@ -36,21 +36,18 @@ ColumnLayout {
             id: framingRow
             label: qsTr("Framing")
             description: person ? qsTr("How much of you stays in the picture")
-                                : qsTr("Only for Follow: Person. Choose Person on the picture to use it.")
+                                : qsTr("Only when following a Person. Choose Person on the Studio page to use it.")
             showDescription: true
-            alsoKey: "framing"
             Segmented {
                 options: Names.framings
                 accessibleName: qsTr("Framing")
                 currentIndex: framingRow.person ? group.page.v.framing : -1
                 enabled: group.page.connected && !group.page.v.asleep && framingRow.person
-                opacity: enabled ? 1 : 0.5
                 onActivated: (i) => Cam.set("framing", i)
             }
         }
         SettingRow {
             label: qsTr("Zoom in automatically while tracking")
-            alsoKey: "autoZoom"
             Toggle { checked: group.page.v.autoZoom; onToggled: Cam.set("autoZoom", checked) }
         }
         SettingRow {
@@ -66,6 +63,18 @@ ColumnLayout {
             value: group.page.v.autoResumeSeconds
             valueText: qsTr("%1 s").arg(group.page.v.autoResumeSeconds)
             onMoved: (x) => Cam.set("autoResumeSeconds", Math.round(x))
+        }
+        SettingRow {
+            label: qsTr("After going to a preset")
+            description: qsTr("If tracking was on when you chose the preset. “Ask” offers both on the picture, and remembers what you pick.")
+            divider: false
+            Select {
+                implicitWidth: 200
+                model: [qsTr("Ask"), qsTr("Keep following me"), qsTr("Stay at the preset")]
+                accessibleName: qsTr("After going to a preset")
+                currentIndex: group.page.v.presetFollow
+                onActivated: (i) => Cam.set("presetFollow", i)
+            }
         }
     }
     // ------------------------------------------------ gestures
@@ -137,6 +146,7 @@ ColumnLayout {
                     required property int index
                     required property string modelData
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 1 // equal columns
                     implicitHeight: 52
                     radius: Theme.radius
                     color: Theme.surface2
@@ -194,7 +204,8 @@ ColumnLayout {
             enabled: group.page.connected
             SliderRow {
                 Layout.fillWidth: true
-                label: qsTr("Left limit")
+                Layout.preferredWidth: 1 // equal columns
+                label: qsTr("Left edge")
                 from: -120; to: 0; stepSize: 1
                 value: group.page.v.zoneYawMin
                 valueText: Math.round(-group.page.v.zoneYawMin) + "°"
@@ -202,7 +213,8 @@ ColumnLayout {
             }
             SliderRow {
                 Layout.fillWidth: true
-                label: qsTr("Right limit")
+                Layout.preferredWidth: 1 // equal columns
+                label: qsTr("Right edge")
                 from: 0; to: 120; stepSize: 1
                 value: group.page.v.zoneYawMax
                 valueText: Math.round(group.page.v.zoneYawMax) + "°"
@@ -210,7 +222,8 @@ ColumnLayout {
             }
             SliderRow {
                 Layout.fillWidth: true
-                label: qsTr("Upper limit")
+                Layout.preferredWidth: 1 // equal columns
+                label: qsTr("Top edge")
                 from: 0; to: 90; stepSize: 1
                 value: -group.page.v.zonePitchMin
                 valueText: Math.round(-group.page.v.zonePitchMin) + "° " + qsTr("up")
@@ -218,7 +231,8 @@ ColumnLayout {
             }
             SliderRow {
                 Layout.fillWidth: true
-                label: qsTr("Lower limit")
+                Layout.preferredWidth: 1 // equal columns
+                label: qsTr("Bottom edge")
                 from: 0; to: 90; stepSize: 1
                 value: group.page.v.zonePitchMax
                 valueText: Math.round(group.page.v.zonePitchMax) + "° " + qsTr("down")

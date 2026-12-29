@@ -55,6 +55,7 @@ Card {
                                               : index === 2 ? root.upDown(Math.min(Cam.values.zonePitchMin, Cam.values.zonePitchMax))
                                               : root.upDown(Math.max(Cam.values.zonePitchMin, Cam.values.zonePitchMax))
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1 // equal columns
                 implicitHeight: cellCol.implicitHeight + 20
                 radius: Theme.radiusSm + 2
                 color: Theme.surface2

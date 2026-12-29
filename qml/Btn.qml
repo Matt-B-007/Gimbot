@@ -10,6 +10,7 @@ Button {
     property string iconName: ""
     property bool pill: false
     property bool compact: false
+    property bool onVideo: false  // over the (always dark) picture
     property string tip: ""       // hover explanation
     property string shortcut: ""  // shown in the hover hint
 
@@ -18,7 +19,7 @@ Button {
                               : variant === "destructive" ? (Theme.dark ? Theme.inkDark : Theme.inkLight)
                               : variant === "danger" ? Theme.danger
                               : variant === "outline" ? Theme.accentText
-                              : variant === "ghost" ? Theme.textMuted
+                              : variant === "ghost" ? (onVideo ? "#c9d2de" : Theme.textMuted)
                               : Theme.text
 
     implicitHeight: compact ? 32 : 40
@@ -78,7 +79,7 @@ Button {
             if (control.variant === "destructive")
                 return control.down ? Qt.darker(Theme.danger, 1.1) : control.hovered ? Qt.lighter(Theme.danger, 1.06) : Theme.danger
             if (control.variant === "ghost" || control.variant === "outline" || control.variant === "danger")
-                return control.down || control.hovered ? Theme.hover : "transparent"
+                return !(control.down || control.hovered) ? "transparent" : control.onVideo ? Qt.rgba(1, 1, 1, 0.1) : Theme.hover
             return control.down ? Theme.sunken : control.hovered ? Qt.lighter(Theme.surface2, Theme.dark ? 1.15 : 0.98) : Theme.surface2
         }
         border.width: control.variant === "primary" || control.variant === "destructive" || control.variant === "ghost" ? 0 : 1

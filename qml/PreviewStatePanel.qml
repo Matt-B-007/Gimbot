@@ -8,7 +8,7 @@ import Gimbot
 // (turn the preview on, try again, or which app has the camera).
 ColumnLayout {
     id: statePanel
-    required property var preview // the Preview it belongs to (not typed: they\'d depend on each other)
+    required property var preview // the Preview it belongs to (not typed: they'd depend on each other)
     z: 3 // above the picture's click area, so its buttons can be pressed
     anchors.centerIn: parent
     width: Math.min(parent.width - 48, 480)
@@ -86,6 +86,7 @@ ColumnLayout {
         Btn {
             visible: statePanel.busy
             variant: "ghost"
+            onVideo: true
             text: qsTr("Hide the preview")
             onClicked: Cam.set("previewEnabled", false)
         }

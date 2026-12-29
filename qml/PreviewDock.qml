@@ -9,7 +9,7 @@ Rectangle {
     // modes. Choosing a mode turns tracking on; Off (or the Tracking
     // switch, or Ctrl+T) turns it off.
     id: dockBox
-    required property var preview // the Preview it belongs to (not typed: they\'d depend on each other)
+    required property var preview // the Preview it belongs to (not typed: they'd depend on each other)
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: 16
@@ -44,7 +44,9 @@ Rectangle {
             options: modes.map((m) => m === 0 ? qsTr("Off") : Names.mode(m))
             tips: modes.map((m) => m === 0 ? qsTr("Stop tracking (Ctrl+T)") : Names.modeTips[m])
             accessibleName: qsTr("Follow: tracking mode, or Off")
-            currentIndex: modes.indexOf(Cam.values.mode)
+            // Paused is not off, as on the Tracking switch: the mode it
+            // will resume in stays marked.
+            currentIndex: modes.indexOf(Cam.values.mode === 0 && Cam.trackingPaused ? Cam.values.lastTrackingMode : Cam.values.mode)
             onActivated: (i) => {
                 if (modes[i] === 0) Cam.setTracking(false)
                 else Cam.set("mode", modes[i])

@@ -3,21 +3,6 @@
 // camera), and reading the camera's own values back into it.
 #include "controller.hpp"
 #include "controller_internal.hpp"
-#include "settingsstore.hpp"
-
-#include <QFileInfo>
-
-#include "commands.hpp"
-
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QMetaObject>
-#include <QStandardPaths>
-#include <QThread>
-#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
@@ -247,6 +232,8 @@ void Controller::defineSettings()
     def("lastTrackingMode", Kind::App, 2, {}); // mode the tracking switch turns on
     def("autoResume", Kind::App, false, {});   // resume tracking after a manual move
     def("autoResumeSeconds", Kind::App, 5, {});
+    // Going to a preset while tracking: 0 ask, 1 track again on arrival, 2 stay.
+    def("presetFollow", Kind::App, 0, {});
     def("previewChoice", Kind::App, QString(), {}); // "" auto, or e.g. "1920x1080@60"
     def("tourDone", Kind::App, false, {});
     def("lastRunVersion", Kind::App, QString(), {}); // for "Gimbot was updated" once after an update

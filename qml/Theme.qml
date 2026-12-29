@@ -72,12 +72,10 @@ QtObject {
     readonly property int fontSize: 14
     readonly property int small: 12
     readonly property int large: 16
-    readonly property int title: 22
 
     readonly property int radiusSm: 8
     readonly property int radius: 12
     readonly property int radiusLg: 16
-    readonly property int gap: 12
     readonly property int pad: 16
 
     readonly property int fast: 120

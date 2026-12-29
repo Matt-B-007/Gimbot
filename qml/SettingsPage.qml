@@ -13,7 +13,6 @@ import Gimbot
 Rectangle {
     id: root
     color: Theme.bg
-    signal back()
     signal openReport()
     signal openAbout()
     signal confirmFactoryReset()
@@ -53,6 +52,51 @@ Rectangle {
                 scrollAnim.restart()
                 return
             }
+        }
+    }
+    // Every section and setting, for the search (Ctrl+K).
+    function searchItems() {
+        const out = []
+        const walk = (item, section) => {
+            for (let i = 0; i < item.children.length; ++i) {
+                const c = item.children[i]
+                if (c.searchable === false) continue
+                if (c.sectionId) {
+                    out.push({ title: c.title, sectionTitle: "", section: c.sectionId, isSection: true, description: "", item: c, sectionItem: c })
+                    walk(c, c)
+                    continue
+                }
+                const name = typeof c.label === "string" ? c.label : ""
+                if (section && name.length > 0)
+                    out.push({ title: name, sectionTitle: section.title, section: section.sectionId, isSection: false,
+                               description: c.description || "", item: c, sectionItem: section })
+                else walk(c, section)
+            }
+        }
+        walk(sections, null)
+        return out
+    }
+    // Bring one setting into view and outline it for a moment. (Its section,
+    // already scrolled to, does if it isn't showing now.)
+    function showItem(item, section) { showTimer.item = item; showTimer.section = section; showTimer.restart() }
+    Timer {
+        id: showTimer
+        property Item item: null
+        property Item section: null
+        interval: Theme.normal + 120 // after the page has faded in
+        onTriggered: {
+            if (!item || !item.visible) return
+            const p = item.mapToItem(sections, 0, 0)
+            // From the top of its section if it's near enough to show too.
+            const top = section.mapToItem(sections, 0, 0).y
+            const to = p.y + item.height - top < flick.height * 0.7 ? top : p.y - 120
+            scrollAnim.to = Math.max(0, Math.min(to, flick.contentHeight - flick.height))
+            scrollAnim.restart()
+            found.x = sections.x + p.x - 8
+            found.y = sections.y + p.y - 4
+            found.width = item.width + 16
+            found.height = item.height + 8
+            foundPulse.restart()
         }
     }
     function openImport() { importDialog.open() }
@@ -181,6 +225,22 @@ Rectangle {
                 ScrollBar.vertical: ScrollBar {}
                 NumberAnimation on contentY { id: scrollAnim; duration: 350; easing.type: Easing.OutCubic; running: false }
 
+                Rectangle { // the outline around a setting found by search
+                    id: found
+                    z: 2
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.accent
+                    opacity: 0
+                    visible: opacity > 0
+                    SequentialAnimation {
+                        id: foundPulse
+                        NumberAnimation { target: found; property: "opacity"; to: 1; duration: Theme.fast }
+                        PauseAnimation { duration: 1400 }
+                        NumberAnimation { target: found; property: "opacity"; to: 0; duration: Platform.reduceMotion ? 0 : 900 }
+                    }
+                }
                 ColumnLayout {
                     id: sections
                     x: 24

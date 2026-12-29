@@ -4,10 +4,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Ctrl+K: type to find any action.
+// Ctrl+K: type to find any action or setting.
 Popup {
     id: root
-    property var actions: []   // { title, hint, run }
+    property var actions: []        // { title, hint, run }
+    property var settingActions: [] // the same, with "where"; only shown once you type
     parent: Overlay.overlay
     x: (parent.width - width) / 2
     y: Math.max(48, parent.height * 0.14)
@@ -20,7 +21,11 @@ Popup {
     readonly property var filtered: {
         const q = field.text.trim().toLowerCase()
         if (q.length === 0) return actions
-        return actions.filter(a => a.title.toLowerCase().indexOf(q) >= 0 || (a.keywords || "").indexOf(q) >= 0)
+        // Names first (commands, then settings), then what they're about.
+        const all = actions.concat(settingActions)
+        const named = all.filter(a => a.title.toLowerCase().indexOf(q) >= 0)
+        const about = all.filter(a => a.title.toLowerCase().indexOf(q) < 0 && (a.keywords || "").indexOf(q) >= 0)
+        return named.concat(about)
     }
     function runAt(i) {
         if (i < 0 || i >= filtered.length) return
@@ -50,7 +55,7 @@ Popup {
                 id: field
                 Layout.fillWidth: true
                 implicitHeight: 46
-                placeholderText: qsTr("Type a command…")
+                placeholderText: qsTr("Type a command or setting…")
                 placeholderTextColor: Theme.textFaint
                 color: Theme.text
                 font.family: Theme.font
@@ -96,6 +101,13 @@ Popup {
                         Layout.leftMargin: 6
                         elide: Text.ElideRight
                     }
+                    Text { // where a setting is
+                        visible: text.length > 0
+                        text: row.modelData.where || ""
+                        color: Theme.textMuted
+                        font.family: Theme.font
+                        font.pixelSize: Theme.small
+                    }
                     Kbd { visible: (row.modelData.hint || "").length > 0; text: row.modelData.hint || "" }
                 }
             }
@@ -103,7 +115,7 @@ Popup {
         Text {
             visible: root.filtered.length === 0
             Layout.margins: 18
-            text: qsTr("No matching commands")
+            text: qsTr("No matching commands or settings")
             color: Theme.textMuted
             font.family: Theme.font
             font.pixelSize: Theme.fontSize

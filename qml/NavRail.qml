@@ -103,7 +103,7 @@ Rectangle {
         id: helpMenu
         MenuEntry { text: qsTr("Show the tour"); onTriggered: root.openTour() }
         MenuEntry { text: qsTr("Tips and shortcuts"); note: "?"; onTriggered: root.openShortcuts() }
-        MenuEntry { text: qsTr("Search all commands"); onTriggered: root.openPalette() }
+        MenuEntry { text: qsTr("Search commands and settings"); onTriggered: root.openPalette() }
         MenuEntry { text: qsTr("Check camera directions"); onTriggered: root.openDirectionCheck() }
         MenuLine {}
         MenuEntry { text: qsTr("What's new"); enabled: Platform.repoUrl.length > 0; onTriggered: root.openWhatsNew() }

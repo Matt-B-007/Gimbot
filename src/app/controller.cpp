@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "controller.hpp"
+#include "commands.hpp"
 #include "controller_internal.hpp"
 #include "settingsstore.hpp"
 
 #include <QFileInfo>
-
-#include "commands.hpp"
-
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMetaObject>
-#include <QStandardPaths>
-#include <QThread>
-#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
@@ -61,11 +51,14 @@ Controller::Controller(bool simulated, QObject *parent) : QObject(parent), m_sim
     connect(&m_resumeTimer, &QTimer::timeout, this, [this] {
         if (m_trackingPaused && m_values["autoResume"].toBool()) resumeTracking();
     });
+    m_arrivalTimer.setInterval(300);
+    connect(&m_arrivalTimer, &QTimer::timeout, this, &Controller::checkArrival);
 }
 
 Controller::~Controller()
 {
     if (!m_simulated) t2::Discovery::stop();
+    m_cancelCheck = true; // don't wait for a speed check to finish
     // Release the camera on its own thread, and wait for that before any
     // member is destroyed (m_cam is destroyed before m_worker otherwise,
     // racing the worker and crashing on quit).
@@ -124,6 +117,7 @@ void Controller::set(const QString &key, const QVariant &value)
     }
     if (key == "mode") touch("framing");
 
+    if (key == "mode" || key == "asleep") cancelSpeedCheck();
     if ((key == "mode" || implied.first == "mode") && !m_internalSet) {
         // The user chose a mode (or turned tracking off) themselves.
         setPaused(false);
@@ -209,6 +203,7 @@ void Controller::onHotplug(const QString &serial, bool in)
         return;
     }
     if (serial != m_serial) return;
+    cancelSpeedCheck();
     m_connected = false;
     m_serial.clear();
     m_worker.post([this] { m_cam.reset(); });
@@ -283,10 +278,6 @@ void Controller::runCommand(const QStringList &args, std::function<void(int, QSt
         });
     });
 }
-
-// ---------------------------------------------------------------- gimbal
-
-// ---------------------------------------------------------------- presets
 
 // ---------------------------------------------------------------- actions
 
