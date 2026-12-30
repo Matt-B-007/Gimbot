@@ -30,6 +30,7 @@
 #include <QMenu>
 #include <QPalette>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -37,10 +38,16 @@
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QWindow>
+
+#include <algorithm>
 
 #ifdef GIMBOT_HAVE_KF6
 #include <KGlobalAccel>
 #include <KStatusNotifierItem>
+#endif
+#ifdef GIMBOT_HAVE_LAYERSHELL
+#include <LayerShellQt/Window>
 #endif
 
 #ifndef GIMBOT_VERSION
@@ -317,7 +324,7 @@ void Platform::setupTray()
     sni->setStatus(KStatusNotifierItem::Active);
     sni->setStandardActionsEnabled(false);
     sni->setContextMenu(m_menu); // takes ownership of the menu
-    connect(sni, &KStatusNotifierItem::activateRequested, this, [this](bool, const QPoint &) { emit showRequested(); });
+    connect(sni, &KStatusNotifierItem::activateRequested, this, [this](bool, const QPoint &pos) { trayClicked(pos); });
     m_tray = sni;
     m_menuOwnedByTray = true;
     m_trayAvailable = true;
@@ -326,8 +333,9 @@ void Platform::setupTray()
     auto *icon = new QSystemTrayIcon(QIcon::fromTheme("gimbot-symbolic", QIcon::fromTheme("gimbot")), this);
     icon->setToolTip(QStringLiteral("Gimbot"));
     icon->setContextMenu(m_menu);
-    connect(icon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
-        if (r == QSystemTrayIcon::Trigger || r == QSystemTrayIcon::DoubleClick) emit showRequested();
+    connect(icon, &QSystemTrayIcon::activated, this, [this, icon](QSystemTrayIcon::ActivationReason r) {
+        if (r == QSystemTrayIcon::Trigger) trayClicked(icon->geometry().center());
+        if (r == QSystemTrayIcon::DoubleClick) emit showRequested();
     });
     icon->show();
     m_tray = icon;
@@ -360,6 +368,53 @@ void Platform::setupTray()
     qApp->installEventFilter(this); // redraw when the panel's colors change
     updateTrayState();
     emit trayChanged();
+}
+
+void Platform::trayClicked(const QPoint &pos)
+{
+    // After an error the window opens instead: that's where it's explained.
+    if (m_problem || !m_cam->values().value("trayRemote").toBool()) {
+        emit showRequested();
+        return;
+    }
+    const bool known = !pos.isNull() && QGuiApplication::screenAt(pos);
+    emit remoteRequested(known ? pos.x() : -1, known ? pos.y() : -1);
+}
+
+bool Platform::placeRemote(QWindow *remote, int trayX, int trayY) const
+{
+    if (!remote) return false;
+    const QPoint tray(trayX, trayY);
+    QScreen *screen = trayX >= 0 && trayY >= 0 ? QGuiApplication::screenAt(tray) : nullptr;
+    const bool known = screen != nullptr;
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (!screen) return false;
+    // The corner nearest the tray icon; the usual bottom right if unknown.
+    const QRect all = screen->geometry();
+    const bool top = known && tray.y() < all.center().y();
+    constexpr int kGap = 8;
+    const QString desktop = QGuiApplication::platformName();
+#ifdef GIMBOT_HAVE_LAYERSHELL
+    if (desktop.startsWith(QLatin1String("wayland"))) {
+        using Shell = LayerShellQt::Window;
+        const bool left = known && tray.x() < all.center().x();
+        if (!remote->isVisible()) remote->setScreen(screen);
+        auto *shell = Shell::get(remote); // before it's first shown
+        shell->setScope(QStringLiteral("gimbot-remote"));
+        shell->setLayer(Shell::LayerTop);
+        shell->setAnchors(
+            {top ? Shell::AnchorTop : Shell::AnchorBottom, left ? Shell::AnchorLeft : Shell::AnchorRight});
+        shell->setMargins(QMargins(kGap, kGap, kGap, kGap));
+        shell->setKeyboardInteractivity(Shell::KeyboardInteractivityOnDemand);
+        return true;
+    }
+#endif
+    if (desktop != QLatin1String("xcb")) return false;
+    const QRect room = screen->availableGeometry().adjusted(kGap, kGap, -kGap, -kGap);
+    const int x = known ? tray.x() - remote->width() / 2 : room.right();
+    remote->setPosition(std::clamp(x, room.left(), std::max(room.left(), room.right() - remote->width() + 1)),
+                        top ? room.top() : std::max(room.top(), room.bottom() - remote->height() + 1));
+    return true;
 }
 
 bool Platform::eventFilter(QObject *watched, QEvent *event)
@@ -497,6 +552,7 @@ void Platform::setupShortcuts()
         add(QStringLiteral("preset-%1").arg(i + 1), tr("Go to preset %1").arg(i + 1),
             [this, i] { m_cam->goToPresetIndex(i); });
     add("show-window", tr("Show Gimbot"), [this] { emit showRequested(); });
+    add("show-remote", tr("Show or hide the small remote"), [this] { emit remoteRequested(-1, -1); });
 #endif
 }
 

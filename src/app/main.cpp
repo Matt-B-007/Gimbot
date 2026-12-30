@@ -305,6 +305,8 @@ int main(int argc, char *argv[])
                                    "tour",
                                    "firstrun",
                                    "setup",
+                                   "remote",
+                                   "remote-dark",
                                    "directions",
                                    "uninstall",
                                    "shortcuts",
@@ -331,7 +333,11 @@ int main(int argc, char *argv[])
             if (*index > 0) {
                 const QString name = steps[*index - 1].section(':', 0, 0) +
                                      (steps[*index - 1].contains(':') ? "-" + steps[*index - 1].section(':', 1) : "");
-                window->grabWindow().save(dir + "/" + name + ".png");
+                QQuickWindow *shown = window; // or the tray remote, a window of its own
+                if (name.startsWith(QLatin1String("remote")))
+                    for (QWindow *w : QGuiApplication::topLevelWindows())
+                        if (auto *q = qobject_cast<QQuickWindow *>(w); q && q != window && q->isVisible()) shown = q;
+                shown->grabWindow().save(dir + "/" + name + ".png");
             }
             if (*index >= steps.size()) {
                 QCoreApplication::quit();

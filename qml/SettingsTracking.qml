@@ -64,18 +64,6 @@ ColumnLayout {
             valueText: qsTr("%1 s").arg(group.page.v.autoResumeSeconds)
             onMoved: (x) => Cam.set("autoResumeSeconds", Math.round(x))
         }
-        SettingRow {
-            label: qsTr("After going to a preset")
-            description: qsTr("If tracking was on when you chose the preset. “Ask” offers both on the picture, and remembers what you pick.")
-            divider: false
-            Select {
-                implicitWidth: 200
-                model: [qsTr("Ask"), qsTr("Keep following me"), qsTr("Stay at the preset")]
-                accessibleName: qsTr("After going to a preset")
-                currentIndex: group.page.v.presetFollow
-                onActivated: (i) => Cam.set("presetFollow", i)
-            }
-        }
     }
     // ------------------------------------------------ gestures
     SettingsSection {

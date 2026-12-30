@@ -58,7 +58,7 @@ SDK_CACHE="${XDG_DATA_HOME:-$HOME/.local/share}/gimbot/sdk"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gimbot/gimbot.conf"
 DEPS=(cmake extra-cmake-modules base-devel unzip curl minisign
       qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-svg
-      kcoreaddons kcrash kglobalaccel kstatusnotifieritem)
+      kcoreaddons kcrash kglobalaccel kstatusnotifieritem layer-shell-qt)
 
 # Releases are signed with minisign. Either key is accepted: the primary one
 # signs releases; the backup is kept offline in case the primary is lost.
@@ -564,7 +564,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/$REPO"
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'qt6-svg'
-         'kcoreaddons' 'kcrash' 'kglobalaccel' 'kstatusnotifieritem')
+         'kcoreaddons' 'kcrash' 'kglobalaccel' 'kstatusnotifieritem' 'layer-shell-qt')
 provides=('gimbotctl' 'gimbot-beta')
 conflicts=('gimbot-beta')
 options=('!debug')

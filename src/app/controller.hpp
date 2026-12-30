@@ -63,9 +63,12 @@ private:
     Q_PROPERTY(double rawYaw READ rawYaw NOTIFY positionChanged)
     Q_PROPERTY(double rawPitch READ rawPitch NOTIFY positionChanged)
     Q_PROPERTY(bool trackingPaused READ trackingPaused NOTIFY trackingPausedChanged)
-    // The preset tracking is paused for, by name; empty when you moved the
-    // camera yourself.
-    Q_PROPERTY(QString heldPreset READ heldPreset NOTIFY trackingPausedChanged)
+    // The preset you last went to, until you move the camera or change
+    // tracking yourself: its id (-1: none) and name.
+    Q_PROPERTY(int currentPreset READ currentPreset NOTIFY currentPresetChanged)
+    Q_PROPERTY(QString currentPresetName READ currentPresetName NOTIFY currentPresetChanged)
+    // On the way to a "Follow me" preset: tracking starts once it's there.
+    Q_PROPERTY(bool presetArriving READ presetArriving NOTIFY currentPresetChanged)
     // How fast the camera is being steered by hand right now, in degrees per
     // second (0 when it isn't): the aim pad, arrow keys or dragging the picture.
     Q_PROPERTY(double moveSpeed READ moveSpeed NOTIFY moveSpeedChanged)
@@ -103,10 +106,9 @@ public:
     double rawYaw() const { return m_yaw; }
     double rawPitch() const { return m_pitch; }
     bool trackingPaused() const { return m_trackingPaused; }
-    QString heldPreset() const { return m_heldPreset; }
-    // The answer to "keep following me, or stay here?" after a preset; it is
-    // remembered (presetFollow) and applies to this trip too.
-    Q_INVOKABLE void followAfterPreset(bool follow);
+    int currentPreset() const { return m_currentPreset; }
+    QString currentPresetName() const;
+    bool presetArriving() const { return m_arrivalTimer.isActive(); }
     QString activeProfile() const { return m_activeProfile; }
     bool livePosition() const { return m_livePosition; }
     void setLivePosition(bool on);
@@ -182,7 +184,10 @@ public:
     Q_INVOKABLE void resetTracking();
 
     // Presets. savePreset returns the slot used, or -1 if all are full.
-    Q_INVOKABLE int savePreset(const QString &name);
+    // follow: what the camera does there, follow you or stay put. Gimbot keeps
+    // that itself; the camera only stores where a preset points.
+    Q_INVOKABLE int savePreset(const QString &name, bool follow = false);
+    Q_INVOKABLE void setPresetFollow(int id, bool follow);
     Q_INVOKABLE void updatePreset(int id);
     Q_INVOKABLE void goToPreset(int id);
     Q_INVOKABLE void goToPresetIndex(int index);
@@ -222,6 +227,7 @@ signals:
     void livePositionChanged();
     void profilesChanged();
     void trackingPausedChanged();
+    void currentPresetChanged();
     void moveSpeedChanged();
     void checkingSpeedChanged();
     // checkSpeed() finished: ok, and a sentence saying what it found.
@@ -293,12 +299,14 @@ private:
     bool m_internalSet = false; // set() called by the app itself, not the user
     QString m_activeProfile;
     QTimer m_resumeTimer;
-    // Tracking again after a preset waits until the camera has stopped there.
-    QString m_heldPreset;
+    // Tracking after a "Follow me" preset waits until the camera has stopped there.
+    int m_currentPreset = -1;
+    void setCurrentPreset(int id, bool arriving = false);
+    QString presetFollowKey(int id) const;
+    bool presetFollows(int id) const;
     QTimer m_arrivalTimer;
     QElapsedTimer m_tripTime;
     std::optional<t2::GimbalPos> m_tripPos; // where it was at the last look
-    void followOnArrival();
     void checkArrival();
     QTimer m_backupTimer;
     QVariantMap m_undo;    // settings to restore

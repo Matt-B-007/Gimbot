@@ -9,6 +9,8 @@ with OBSBOT or Remo Tech.**
 <p align="center">
   <img src="docs/screenshots/studio-dark.png" width="49%" alt="Gimbot's main window in the dark theme: the camera preview with tracking modes, and the Tracking card">
   <img src="docs/screenshots/studio-light.png" width="49%" alt="The same window in the light theme">
+  <br>
+  <img src="docs/screenshots/tray-remote.png" width="24%" alt="The small remote that opens from the tray icon: presets, follow, the aim dial, zoom, Free for calls and Sleep">
 </p>
 
 ## Install
@@ -53,7 +55,7 @@ see the note at the top of each.
 - **Preview quality**: every size and frame rate the camera offers, one row per size with its rates as buttons (1080p at 60, 30, 25, 24, 20 or 15 fps…), grouped widescreen (16:9) and 4:3. For rates Qt can't ask for, Gimbot reads the video itself; if that ever fails it falls back to the size's usual rate and says so
 - **Aim pad**: drag the circle to move at one steady speed (hold Shift for a quarter of it; let go to stop), with the live angle and speed beside it. Up is up and right is right everywhere, with a two-step direction check if your camera disagrees
 - **Studio page** has what you change during a call: tracking and framing, the aim pad and zoom, white balance, focus and exposure (auto/manual), presets, and a profile switcher. Every image control is there, beside the picture; gestures, voice commands and the rest are in Settings
-- **Presets** with thumbnails, Ctrl+1–3 to go to one or save to the next empty place (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, "Start here" to make one where the camera starts, and a choice of what tracking does there (keep following you, or stay) (it gets a Start badge)
+- **Presets** with thumbnails, Ctrl+1–3 to go to one or save to the next empty place (the camera holds three), rename/update/delete from a right-click menu, drag to reorder, "Start here" to make one where the camera starts, and a choice for each: **Follow me** or **Stay put** (it gets a Start badge)
 - **Settings that are in two places say so**, once per section: a link takes you to the card on the Studio page and outlines it, and a small broadcast sign marks what changes the picture for every app, not just the preview
 - **Plays well with other apps**: if a call or OBS has the camera, Gimbot says which one (and how to share it through OBS's Virtual Camera); **Free for calls** on the picture, or the tray menu, frees the camera in one click
 - **Notices on the picture** only when something needs saying (tracking paused, manual focus, mirrored…), each with the button that deals with it
@@ -66,7 +68,8 @@ see the note at the top of each.
 - **Profiles**: save whole setups ("Meetings", "Streaming"), switch in one click, import/export
 - **Automatic camera detection**: plug in and it connects; unplug and it waits
 - **Ctrl+K search** for every command and setting, light/dark theme, optional Plasma accent color
-- **Tray icon** and **system-wide shortcuts** (KDE), start at login, stays out of the way
+- **A small remote from the tray icon** for use during a call: presets, follow, aim, zoom and sleep, without touching the call's picture. Right-click for the menu
+- **System-wide shortcuts** (KDE), start at login, stays out of the way
 - **Report a problem**: saves or copies a report with versions and a log (personal details hidden); nothing is sent automatically
 - **Updates from inside the app** for normal or beta releases, and **Uninstall** from Settings
 - **Made to be obvious**: hover hints with shortcuts, a tour in Help, Undo for resets and profile changes, plain-language errors with a Report button

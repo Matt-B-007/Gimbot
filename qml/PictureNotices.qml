@@ -6,8 +6,8 @@ import QtQuick.Layouts
 import Gimbot
 
 // Notices on the picture, under its label: only when there's something to
-// say, each with the one button that deals with it. Tracking paused comes
-// first; then anything that isn't on its automatic or usual setting. (The
+// say, each with the one button that deals with it. Tracking paused, or the
+// preset the camera is at, comes first; then anything that isn't on its automatic or usual setting. (The
 // camera's bigger states, asleep, busy and preview off, have the picture to
 // themselves.)
 ColumnLayout {
@@ -27,17 +27,11 @@ ColumnLayout {
         switch (kind) {
         case "paused": {
             const paused = Cam.trackingPaused && v.mode === 0
-            if (paused && Cam.heldPreset.length > 0) {
-                // At a preset: the first time, ask what presets should do.
-                const held = qsTr("Holding preset: %1").arg(Cam.heldPreset)
-                if (v.presetFollow === 1) return { on: true, warn: false, text: qsTr("Going to %1, then following you").arg(Cam.heldPreset), action: "", tip: "", run: null }
-                if (v.presetFollow === 0 && !v.autoResume)
-                    return { on: true, warn: true, text: held,
-                             action: qsTr("Keep following me"), tip: qsTr("Gimbot remembers what you choose. Change it in Settings › Tracking."),
-                             run: () => Cam.followAfterPreset(true),
-                             action2: qsTr("Stay here"), run2: () => Cam.followAfterPreset(false) }
-                return { on: true, warn: true, text: held, action: qsTr("Resume"), tip: qsTr("Track again (Ctrl+T)"), run: () => Cam.resumeTracking() }
-            }
+            if (Cam.presetArriving)
+                return { on: true, warn: false, text: qsTr("Going to %1, then following you").arg(Cam.currentPresetName), action: "", tip: "", run: null }
+            if (!paused && Cam.currentPreset >= 0 && v.mode === 0)
+                return { on: !v.asleep, warn: false, text: qsTr("%1 · staying put").arg(Cam.currentPresetName),
+                         action: qsTr("Follow me"), tip: qsTr("Track from here (Ctrl+T)"), run: () => Cam.resumeTracking() }
             // The first time, it says what happened and what to do; after
             // that, the short form.
             const first = !v.pauseExplained
@@ -121,12 +115,6 @@ ColumnLayout {
                     about: notice.n.text
                     warn: notice.n.warn
                     onClicked: if (notice.n.run) notice.n.run()
-                }
-                NoticeButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: notice.n.action2 === undefined ? "" : notice.n.action2
-                    about: notice.n.text
-                    onClicked: if (notice.n.run2) notice.n.run2()
                 }
             }
         }

@@ -4,9 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 import Gimbot
 
-// Preset cards with thumbnails, plus "Save this view". Drag a card (or use
-// its menu) to reorder; its menu also makes it where the camera starts,
-// shown by a Start badge.
+// Preset cards with thumbnails, plus "Save this view". Each says what the
+// camera does there: follow you, or stay put. Drag a card (or use its menu)
+// to reorder; its menu also changes that, and makes it where the camera
+// starts, shown by a Start badge.
 ColumnLayout {
     id: root
     signal saveRequested()
@@ -18,7 +19,7 @@ ColumnLayout {
     // row is full and the limit shows at a glance.
     readonly property int slots: Math.max(1, Math.min(4, Cam.maxPresets))
     readonly property real cardWidth: (width - (slots - 1) * 12) / slots
-    readonly property real cardHeight: (cardWidth - 16) * 9 / 16 + 60
+    readonly property real cardHeight: (cardWidth - 16) * 9 / 16 + 86
 
     RowLayout {
         Layout.fillWidth: true
@@ -31,8 +32,8 @@ ColumnLayout {
         }
         InfoTip {
             explanation: Cam.presets.length >= Cam.maxPresets
-                         ? qsTr("The camera holds %1 presets. Right-click one, or use its ⋯, to update, rename, start there or delete it.").arg(Cam.maxPresets)
-                         : qsTr("Click to go · drag to reorder · right-click or ⋯ for more, including where the camera starts. The camera holds %1.").arg(Cam.maxPresets)
+                         ? qsTr("The camera holds %1 presets. Right-click one, or use its ⋯, to update, rename or delete it, start there, or change whether the camera follows you there.").arg(Cam.maxPresets)
+                         : qsTr("Click to go · drag to reorder · right-click or ⋯ for more, including whether the camera follows you there. The camera holds %1.").arg(Cam.maxPresets)
         }
         Item { Layout.fillWidth: true } // keeps the choices on the right
         Text {
@@ -72,6 +73,7 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 Layout.preferredHeight: root.cardHeight
                 corner: 14
+                readonly property bool current: Cam.currentPreset === modelData.id && !Cam.values.asleep
                 readonly property bool isStart: Cam.values.startupPreset === modelData.id
                 Accessible.name: isStart ? qsTr("Go to preset %1, where the camera starts").arg(modelData.name) : qsTr("Go to preset %1").arg(modelData.name)
                 onClicked: if (!Cam.values.asleep) Cam.goToPreset(modelData.id)
@@ -104,6 +106,14 @@ ColumnLayout {
                         if (!active && grid.dropSlot >= 0) Cam.movePreset(card.modelData.id, grid.dropSlot)
                         grid.dropSlot = -1
                     }
+                }
+                Rectangle { // the one in use
+                    anchors.fill: parent
+                    radius: 14
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.accent
+                    visible: card.current
                 }
                 Rectangle { // where it will land
                     anchors.fill: parent
@@ -146,8 +156,33 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 10
-                    anchors.bottomMargin: 12
+                    anchors.bottomMargin: 36
                     spacing: 6
+                    Text {
+                        text: card.modelData.name
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize - 1
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    Kbd { text: "Ctrl " + (card.modelData.index + 1); visible: card.modelData.index < 9 && root.cardWidth >= 170 } // the name comes first on a small card
+                    IconBtn {
+                        iconName: "dots"
+                        tip: qsTr("Preset options")
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        iconSize: 15
+                        onClicked: menu.popup()
+                    }
+                }
+                Row { // what it does there, and whether the camera starts there
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 10
+                    spacing: 6
+                    FollowMark { follow: card.modelData.follow }
                     Rectangle { // where the camera points when it turns on
                         visible: card.isStart
                         implicitWidth: startText.implicitWidth + 12
@@ -168,29 +203,13 @@ ColumnLayout {
                         HoverHandler { id: startHover }
                         Tip { visible: startHover.hovered; text: qsTr("The camera points here when it turns on") }
                     }
-                    Text {
-                        text: card.modelData.name
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSize - 1
-                        font.weight: Font.Medium
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                    Kbd { text: "Ctrl " + (card.modelData.index + 1); visible: card.modelData.index < 9 && root.cardWidth >= 170 } // the name comes first on a small card
-                    IconBtn {
-                        iconName: "dots"
-                        tip: qsTr("Preset options")
-                        implicitWidth: 26
-                        implicitHeight: 26
-                        iconSize: 15
-                        onClicked: menu.popup()
-                    }
                 }
                 StyledMenu {
                     id: menu
                     // One check column for all, so "Start here" lines up with the rest.
                     MenuEntry { showCheck: true; text: qsTr("Update to current view"); onTriggered: Cam.updatePreset(card.modelData.id) }
+                    MenuEntry { showCheck: true; selected: card.modelData.follow; text: qsTr("Follow me there"); onTriggered: Cam.setPresetFollow(card.modelData.id, true) }
+                    MenuEntry { showCheck: true; selected: !card.modelData.follow; text: qsTr("Stay put there"); onTriggered: Cam.setPresetFollow(card.modelData.id, false) }
                     MenuEntry { showCheck: true; text: qsTr("Rename…"); onTriggered: root.renameRequested(card.modelData.id, card.modelData.name) }
                     MenuEntry { showCheck: true; text: qsTr("Move left"); enabled: card.modelData.index > 0; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index - 1) }
                     MenuEntry { showCheck: true; text: qsTr("Move right"); enabled: card.modelData.index < Cam.presets.length - 1; onTriggered: Cam.movePreset(card.modelData.id, card.modelData.index + 1) }

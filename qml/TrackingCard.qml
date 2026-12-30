@@ -27,6 +27,7 @@ Card {
     // and Resume is on the picture.
     readonly property bool paused: !on && Cam.trackingPaused
     subtitle: !Cam.connected ? "" : on ? qsTr("On · %1").arg(Names.mode(v.mode))
+                                       : Cam.presetArriving ? qsTr("Starts at %1 · %2").arg(Cam.currentPresetName).arg(Names.mode(shownMode))
                                        : paused ? qsTr("Paused · %1").arg(Names.mode(shownMode))
                                        : qsTr("Off · turns on as %1").arg(Names.mode(shownMode) || Names.mode(2))
 

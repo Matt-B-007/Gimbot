@@ -118,6 +118,7 @@ void Controller::set(const QString &key, const QVariant &value)
     if (key == "mode") touch("framing");
 
     if (key == "mode" || key == "asleep") cancelSpeedCheck();
+    if (key == "asleep") setCurrentPreset(-1); // it turns away to sleep
     if ((key == "mode" || implied.first == "mode") && !m_internalSet) {
         // The user chose a mode (or turned tracking off) themselves.
         setPaused(false);
@@ -204,6 +205,7 @@ void Controller::onHotplug(const QString &serial, bool in)
     }
     if (serial != m_serial) return;
     cancelSpeedCheck();
+    setCurrentPreset(-1);
     m_connected = false;
     m_serial.clear();
     m_worker.post([this] { m_cam.reset(); });

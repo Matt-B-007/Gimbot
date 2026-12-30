@@ -103,6 +103,13 @@ ColumnLayout {
             Toggle { checked: group.page.v.closeToTray; enabled: Platform.trayAvailable; onToggled: Cam.set("closeToTray", checked) }
         }
         SettingRow {
+            visible: Platform.trayAvailable
+            searchable: Platform.trayAvailable
+            label: qsTr("Tray icon opens the small remote")
+            description: qsTr("Presets, aim, zoom and sleep, for use during a call. Turn off to open this window instead.")
+            Toggle { checked: group.page.v.trayRemote; onToggled: Cam.set("trayRemote", checked) }
+        }
+        SettingRow {
             label: qsTr("Start Gimbot when you log in")
             description: qsTr("Starts hidden in the tray")
             Toggle { checked: group.page.v.autostart; onToggled: Cam.set("autostart", checked) }

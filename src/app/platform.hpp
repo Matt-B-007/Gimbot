@@ -10,6 +10,7 @@
 #include <QDBusContext>
 #include <QObject>
 #include <QStringList>
+#include <QWindow>
 #include <QtQml/qqmlregistration.h>
 
 class Controller;
@@ -120,6 +121,9 @@ public:
     // the older one. Returns false (with an error notice) if it isn't an SDK.
     Q_INVOKABLE bool adoptSdk(const QString &pathOrUrl);
     Q_INVOKABLE void openSdkFolder();
+    // Before the tray remote is shown: puts it by the tray. False where only
+    // the desktop decides where windows go, so it's an ordinary window there.
+    Q_INVOKABLE bool placeRemote(QWindow *remote, int trayX, int trayY) const;
     // The sharpest smooth video format for the preview (see previewformat.hpp).
     // choice: "" for Auto, or a size and rate such as "1920x1080@60".
     Q_INVOKABLE QCameraFormat previewFormat(const QCameraDevice &device, int targetHeight, const QString &choice) const;
@@ -139,6 +143,9 @@ public:
 
 signals:
     void showRequested();
+    // The tray icon was clicked at this point on the screen (-1, -1: not
+    // known), and it's set to open the small remote.
+    void remoteRequested(int x, int y);
     void pageRequested(const QString &page);
     void quitRequested();
     void trayChanged();
@@ -155,6 +162,7 @@ protected:
 
 private:
     void rebuildMenu();
+    void trayClicked(const QPoint &pos);
     void updateTrayState();
     QString redactText(const QString &text, bool includeSerial) const;
 

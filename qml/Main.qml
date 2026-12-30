@@ -107,6 +107,8 @@ ApplicationWindow {
         if (name === "tour") { tour.open(); tour.step = 1 }
         if (name === "firstrun") firstRun.open()
         studio.setupDone = name === "setup" ? firstRun.uses[0].done : ""
+        if (name !== "remote") remote.hide()
+        else if (!remote.visible) remote.toggle(-1, -1)
         if (name === "directions") directionCheck.open()
         if (name === "uninstall") uninstallDialog.open()
         if (name === "shortcuts") shortcutsDialog.open()
@@ -148,6 +150,7 @@ ApplicationWindow {
     Connections {
         target: Platform
         function onShowRequested() { window.bringForward() }
+        function onRemoteRequested(x, y) { remote.toggle(x, y) }
         function onPageRequested(p) { window.openSettings() }
     }
     Connections {
@@ -179,6 +182,13 @@ ApplicationWindow {
     FirstRun {
         id: firstRun
         onChosen: (done) => studio.setupDone = done
+    }
+
+    // The small remote from the tray icon.
+    RemoteWindow {
+        id: remote
+        pictureOpen: window.visible && window.page === "studio" && Cam.values.previewEnabled
+        onOpenMain: window.bringForward()
     }
 
     // ---------------------------------------------------------------- pages
@@ -222,7 +232,8 @@ ApplicationWindow {
         onOpenProfiles: window.openSettings("profiles")
         onSaveProfile: { nameDialog.mode = "profile"; nameDialog.value = ""; nameDialog.open() }
         onOpenSection: (section) => window.openSettings(section)
-        onSavePreset: { nameDialog.mode = "preset"; nameDialog.value = qsTr("Preset %1").arg(Cam.presets.length + 1); nameDialog.open() }
+        // Tracking now? Then that's likely wanted there too.
+        onSavePreset: { nameDialog.mode = "preset"; nameDialog.follow = Cam.values.mode !== 0 || Cam.trackingPaused; nameDialog.value = qsTr("Preset %1").arg(Cam.presets.length + 1); nameDialog.open() }
         onRenamePreset: (id, name) => { nameDialog.mode = "rename"; nameDialog.targetId = id; nameDialog.value = name; nameDialog.open() }
         onDeletePreset: (id, name) => {
             confirm.title = qsTr("Delete “%1”?").arg(name)
@@ -307,6 +318,7 @@ ApplicationWindow {
                 { title: qsTr("Tracking mode: Desk"), icon: "camera", keywords: "mode", run: () => Cam.set("mode", 5) },
                 { title: qsTr("Tracking mode: Whiteboard"), icon: "camera", keywords: "mode", run: () => Cam.set("mode", 4) },
                 { title: Cam.values.asleep ? qsTr("Wake the camera") : qsTr("Put the camera to sleep"), hint: "Ctrl L", icon: "moon", keywords: "privacy", run: () => Cam.set("asleep", !Cam.values.asleep) },
+                { title: qsTr("Open the small remote"), icon: "sliders", keywords: "tray mini call window", run: () => remote.toggle(-1, -1) },
                 { title: qsTr("Recenter"), hint: "Home", icon: "target", run: () => Cam.recenter() },
                 { title: qsTr("Zoom in"), hint: "+", icon: "plus", run: () => Cam.zoomBy(10) },
                 { title: qsTr("Zoom out"), hint: "−", icon: "chevron-down", run: () => Cam.zoomBy(-10) },
@@ -365,11 +377,12 @@ ApplicationWindow {
         iconName: mode === "profile" ? "layers" : "camera"
         placeholder: mode === "profile" ? qsTr("e.g. Meetings") : qsTr("e.g. Desk")
         acceptText: mode === "rename" ? qsTr("Rename") : qsTr("Save")
+        askFollow: mode === "preset"
         onAccepted: (name) => {
             if (mode === "profile") Cam.saveProfile(name)
             else if (mode === "rename") Cam.renamePreset(targetId, name)
             else {
-                const id = Cam.savePreset(name)
+                const id = Cam.savePreset(name, follow)
                 if (id >= 0) studio.preview.grabThumbnail(Cam.thumbnailPath(id), (ok) => { if (ok) Cam.thumbnailSaved(id) })
             }
         }

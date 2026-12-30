@@ -407,12 +407,12 @@ Rectangle {
         visible: !Cam.values.asleep
         Chip {
             showDot: true
-            dotColor: Cam.values.mode !== 0 ? Theme.ledBlue : Cam.trackingPaused ? Theme.warning : "#6b7a8f"
+            dotColor: Cam.values.mode !== 0 ? Theme.ledBlue : Cam.trackingPaused && !Cam.presetArriving ? Theme.warning : "#6b7a8f"
             readonly property string view: qsTr("%1° · %2×").arg(Names.fovDegrees[Math.max(0, Math.min(2, Cam.values.fov))])
                                                            .arg((1 + ((Cam.ranges.zoomMax || 4) - 1) * Cam.values.zoom / 100).toFixed(1))
             text: (Cam.values.mode !== 0
                   ? qsTr("Tracking: %1").arg(Names.mode(Cam.values.mode))
-                  : Cam.trackingPaused ? qsTr("Tracking paused") : qsTr("Tracking off")) + "  ·  " + view
+                  : Cam.presetArriving ? qsTr("On the way") : Cam.trackingPaused ? qsTr("Tracking paused") : qsTr("Tracking off")) + "  ·  " + view
         }
         PictureNotices {
             visible: !root.zoneEditing

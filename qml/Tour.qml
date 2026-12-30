@@ -15,7 +15,7 @@ Popup {
         { target: "preview", title: qsTr("Point the camera"),
           text: qsTr("Double-click anywhere in the picture to point the camera there. Press and drag to steer, scroll to zoom. The arrow keys work too. “Free for calls” lets a call app use the camera.") },
         { target: "presets", title: qsTr("Presets"),
-          text: qsTr("Save the current view and come back to it with one click, or with Ctrl+1, 2, 3. The camera holds three.") },
+          text: qsTr("Save the current view and come back to it with one click, or with Ctrl+1, 2, 3. The camera holds three. Each one follows you there or stays put, as you choose.") },
         { target: "bar", title: qsTr("Find anything"),
           text: qsTr("Press Ctrl+K to search every command and setting. Help, the ? at the bottom left, has this tour, tips and shortcuts, and bug reports.") }
     ]

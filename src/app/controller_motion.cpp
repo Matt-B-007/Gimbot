@@ -72,8 +72,7 @@ void Controller::setPaused(bool on)
 {
     if (!on) {
         m_resumeTimer.stop();
-        m_arrivalTimer.stop();
-        m_heldPreset.clear();
+        setCurrentPreset(-1);
     }
     if (m_trackingPaused == on) return;
     m_trackingPaused = on;
@@ -85,11 +84,7 @@ void Controller::leaveTracking()
     // AI tracking owns the gimbal; a manual move pauses it. The switch on the
     // main screen stays on and says Paused, with Resume on the picture.
     cancelSpeedCheck(); // it would fight the move that's about to start
-    m_arrivalTimer.stop();
-    if (!m_heldPreset.isEmpty()) {
-        m_heldPreset.clear(); // moved away from it
-        emit trackingPausedChanged();
-    }
+    setCurrentPreset(-1);
     if (m_values["mode"].toInt() != 0) {
         m_internalSet = true;
         set("mode", 0);
@@ -206,7 +201,7 @@ void Controller::stopMove()
     m_sentPitch = m_sentYaw = 0;
     call("move", tr("the gimbal"), [](Camera &c) { return c.move(0, 0); });
     setMoveSpeed(0);
-    if (m_trackingPaused && m_heldPreset.isEmpty() && m_values["autoResume"].toBool())
+    if (m_trackingPaused && !presetArriving() && m_values["autoResume"].toBool())
         m_resumeTimer.start(std::clamp(m_values["autoResumeSeconds"].toInt(), 1, 60) * 1000);
 }
 

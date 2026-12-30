@@ -3,6 +3,7 @@
 // switch, pausing on manual moves, resume, undo and the active profile.
 #include "controller.hpp"
 
+#include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -317,54 +318,113 @@ private slots:
         QVERIFY(!cam->trackingPaused());
     }
 
-    // Going to a preset pauses tracking and says which one. The answer to
-    // "keep following me?" counts now and is remembered.
-    void presetWhileTracking()
+    // "Stay put": tracking goes off (not paused), and the preset is named
+    // until the camera moves away or tracking changes.
+    void presetStaysPut()
     {
         cam->setTracking(false);
         cam->recenter();
         cam->aimAbsolute(30, 0);
         QTest::qWait(800);
-        const int id = cam->savePreset("Shelf");
+        const int id = cam->savePreset("Shelf", false);
         QVERIFY(id >= 0);
+        const auto follows = [&] {
+            for (const auto &p : cam->presets())
+                if (p.toMap()["id"].toInt() == id) return p.toMap()["follow"].toBool();
+            return true;
+        };
+        QVERIFY(!follows());
         cam->recenter();
-        QVERIFY(cam->heldPreset().isEmpty());
-        cam->goToPreset(id); // tracking is off: nothing is held
-        QVERIFY(cam->heldPreset().isEmpty());
-
+        QCOMPARE(cam->currentPreset(), -1);
+        cam->set("autoResume", true); // the preset wins over resuming by itself
+        cam->set("autoResumeSeconds", 1);
         cam->set("mode", 2);
         cam->goToPreset(id);
         QCOMPARE(mode(), 0);
-        QVERIFY(cam->trackingPaused());
-        QCOMPARE(cam->heldPreset(), QString("Shelf"));
-        QTest::qWait(2500);
-        QCOMPARE(mode(), 0); // not answered: it stays
-        cam->followAfterPreset(true);
-        QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 4000);
-        QVERIFY(cam->heldPreset().isEmpty());
-
-        cam->goToPreset(id); // remembered
-        QCOMPARE(mode(), 0);
-        QTest::qWait(600);
-        QCOMPARE(mode(), 0); // not before it's there
-        QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 6000);
-
-        cam->goToPreset(id); // moving away from it cancels following again
-        cam->move(0, 1);
-        cam->stopMove();
-        QVERIFY(cam->heldPreset().isEmpty());
-        QTest::qWait(2500);
-        QCOMPARE(mode(), 0);
-        QVERIFY(cam->trackingPaused());
-
-        cam->set("autoResume", true); // "stay" wins over resuming by itself
-        cam->set("autoResumeSeconds", 1);
-        cam->followAfterPreset(false);
-        cam->goToPreset(id);
+        QVERIFY(!cam->trackingPaused());
+        QVERIFY(!cam->presetArriving());
+        QCOMPARE(cam->currentPresetName(), QString("Shelf"));
         QTest::qWait(2500);
         QCOMPARE(mode(), 0);
         cam->set("autoResume", false);
-        cam->set("presetFollow", 0);
+        cam->resumeTracking(); // the picture's Follow me
+        QCOMPARE(mode(), 2);
+        QCOMPARE(cam->currentPreset(), -1);
+
+        cam->goToPreset(id);
+        cam->move(0, 1);
+        cam->stopMove();
+        QCOMPARE(cam->currentPreset(), -1); // moved away
+        QVERIFY(!cam->trackingPaused());
+        cam->goToPreset(id);
+        cam->set("asleep", true);
+        QCOMPARE(cam->currentPreset(), -1);
+        cam->goToPreset(id); // asleep: nothing happens
+        QCOMPARE(cam->currentPreset(), -1);
+        cam->set("asleep", false);
+
+        cam->setPresetFollow(id, true); // changed later, from its menu
+        QVERIFY(follows());
+        cam->deletePreset(id);
+    }
+
+    // "Follow me": tracking starts once it's there, even if it was off.
+    void presetFollowsMe()
+    {
+        cam->setTracking(false);
+        cam->recenter();
+        cam->aimAbsolute(30, 0);
+        QTest::qWait(800);
+        const int id = cam->savePreset("Desk", true);
+        QVERIFY(id >= 0);
+        cam->recenter();
+        QTest::qWait(500);
+        cam->goToPreset(id);
+        QCOMPARE(mode(), 0);
+        QVERIFY(cam->trackingPaused() && cam->presetArriving());
+        QTest::qWait(600);
+        QCOMPARE(mode(), 0); // not before it's there
+        QTRY_COMPARE_WITH_TIMEOUT(mode(), 2, 6000);
+        QVERIFY(!cam->presetArriving() && !cam->trackingPaused());
+        QCOMPARE(cam->currentPreset(), id); // still the one in use
+
+        cam->goToPreset(id); // moved away on the way: paused, like any move
+        cam->move(0, 1);
+        cam->stopMove();
+        QCOMPARE(cam->currentPreset(), -1);
+        QTest::qWait(2500);
+        QCOMPARE(mode(), 0);
+        QVERIFY(cam->trackingPaused());
+
+        cam->goToPreset(id); // switched off on the way: it stays off
+        cam->setTracking(false);
+        QVERIFY(!cam->presetArriving() && !cam->trackingPaused());
+        QTest::qWait(2500);
+        QCOMPARE(mode(), 0);
+        cam->deletePreset(id);
+    }
+
+    // Presets from before each had its own choice take the old answer.
+    void presetsTakeTheOldAnswer()
+    {
+        cam->setTracking(false);
+        const int id = cam->savePreset("Old", false);
+        const auto follows = [&] {
+            for (const auto &p : cam->presets())
+                if (p.toMap()["id"].toInt() == id) return p.toMap()["follow"].toBool();
+            return false;
+        };
+        QSettings s;
+        s.remove("presetFollow"); // as beta.25 left it
+        s.setValue("settings/presetFollow", 1);
+        s.sync();
+        cam->updatePreset(id); // reads the list again
+        QTRY_VERIFY(follows());
+        s.setValue("settings/presetFollow", 2);
+        s.sync();
+        cam->updatePreset(id); // reads the list again
+        QTRY_VERIFY(!follows());
+        s.remove("settings/presetFollow");
         cam->deletePreset(id);
     }
 

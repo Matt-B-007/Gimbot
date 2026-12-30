@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 project(gimbot VERSION 0.1.0 LANGUAGES CXX)
 # The full version, including any pre-release part. project() only accepts
 # numbers, so this is what the app, the installer and the package use.
-set(GIMBOT_VERSION "0.1.0-beta.25")
+set(GIMBOT_VERSION "0.1.0-beta.26")
 if(NOT GIMBOT_VERSION MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
     message(FATAL_ERROR "GIMBOT_VERSION (${GIMBOT_VERSION}) must start with the project version (${PROJECT_VERSION})")
 endif()
@@ -180,6 +180,40 @@ if(BUILD_GUI)
             message(STATUS "KDE Frameworks not found: ${_kf_missing_text}")
         endif()
     endif()
+    # KDE's layer-shell library puts the tray remote beside the tray on Plasma
+    # (Wayland), where a window can't place itself. Without it, the remote is
+    # an ordinary small window.
+    set(GIMBOT_HAVE_LAYERSHELL OFF)
+    if(WITH_KDE)
+        find_package(LayerShellQt 6.0 QUIET CONFIG)
+        if(LayerShellQt_FOUND)
+            include(CheckCXXSourceCompiles)
+            set(CMAKE_REQUIRED_LIBRARIES LayerShellQt::Interface Qt6::Gui)
+            set(CMAKE_REQUIRED_FLAGS "-std=c++20 -fPIC")
+            unset(GIMBOT_LAYERSHELL_WORKS CACHE)
+            check_cxx_source_compiles([=[
+                #include <LayerShellQt/Window>
+                #include <QGuiApplication>
+                #include <QWindow>
+                int main(int argc, char **argv) {
+                    QGuiApplication app(argc, argv);
+                    QWindow w;
+                    auto *l = LayerShellQt::Window::get(&w);
+                    l->setLayer(LayerShellQt::Window::LayerTop);
+                    l->setAnchors({LayerShellQt::Window::AnchorBottom, LayerShellQt::Window::AnchorRight});
+                    l->setMargins(QMargins(8, 8, 8, 8));
+                    l->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+                    l->setScope(QStringLiteral("gimbot-remote"));
+                    return 0;
+                }]=] GIMBOT_LAYERSHELL_WORKS)
+            unset(CMAKE_REQUIRED_LIBRARIES)
+            unset(CMAKE_REQUIRED_FLAGS)
+            if(GIMBOT_LAYERSHELL_WORKS)
+                set(GIMBOT_HAVE_LAYERSHELL ON)
+            endif()
+        endif()
+    endif()
+    message(STATUS "Remote beside the tray on Wayland (LayerShellQt): ${GIMBOT_HAVE_LAYERSHELL}")
     message(STATUS "KDE Frameworks integration: ${GIMBOT_HAVE_KF6} (${GIMBOT_KDE_STATUS})")
 
     qt_add_executable(gimbot
@@ -223,7 +257,7 @@ if(BUILD_GUI)
             qml/NavRail.qml qml/SleepPicturePicker.qml qml/AimPad.qml qml/GlideSelect.qml qml/ZoneOverlay.qml qml/ZoneRangeBar.qml qml/ZonePanel.qml qml/Icon.qml qml/IconShape.qml qml/Btn.qml qml/Brackets.qml qml/Glow.qml qml/IconBtn.qml qml/Segmented.qml qml/Toggle.qml
             qml/SliderRow.qml qml/Select.qml qml/Card.qml qml/SettingRow.qml qml/Field.qml
             qml/Kbd.qml qml/StyledMenu.qml qml/AbstractButtonLike.qml
-            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/SteeringSpeedRow.qml qml/SetupCard.qml qml/CameraChip.qml qml/Highlight.qml qml/Keyboard.qml qml/Names.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/FirstRun.qml qml/Tour.qml
+            qml/Tip.qml qml/MenuEntry.qml qml/MenuLine.qml qml/PictureNotices.qml qml/InfoTip.qml qml/ZoomSpeedRow.qml qml/SteeringSpeedRow.qml qml/SetupCard.qml qml/SteerKeys.qml qml/RemoteWindow.qml qml/FollowMark.qml qml/CameraChip.qml qml/Highlight.qml qml/Keyboard.qml qml/Names.qml qml/Flash.qml qml/EveryAppMark.qml qml/AlsoLink.qml qml/FirstRun.qml qml/Tour.qml
             qml/DirectionCheck.qml qml/UninstallDialog.qml qml/ShortcutsDialog.qml
         RESOURCES
             qml/icons/gimbot.svg
@@ -251,6 +285,11 @@ if(BUILD_GUI)
     if(GIMBOT_HAVE_KF6)
         target_link_libraries(gimbot PRIVATE KF6::CoreAddons KF6::Crash KF6::GlobalAccel KF6::StatusNotifierItem)
         target_compile_definitions(gimbot PRIVATE GIMBOT_HAVE_KF6)
+    endif()
+
+    if(GIMBOT_HAVE_LAYERSHELL)
+        target_link_libraries(gimbot PRIVATE LayerShellQt::Interface)
+        target_compile_definitions(gimbot PRIVATE GIMBOT_HAVE_LAYERSHELL)
     endif()
 
     install(TARGETS gimbot RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

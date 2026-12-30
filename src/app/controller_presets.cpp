@@ -57,6 +57,7 @@ void Controller::buildPresetList(const std::vector<t2::Preset> &list)
             QVariantMap{{"id", p.id},
                         {"index", index++},
                         {"name", name.isEmpty() ? tr("Preset %1").arg(p.id + 1) : name},
+                        {"follow", presetFollows(p.id)},
                         {"thumbnail", QFileInfo::exists(path) ? QUrl::fromLocalFile(path).toString() +
                                                                     QStringLiteral("?r=%1").arg(m_thumbRev.value(p.id))
                                                               : QString()}});
@@ -73,7 +74,7 @@ void Controller::reloadPresets()
     });
 }
 
-int Controller::savePreset(const QString &name)
+int Controller::savePreset(const QString &name, bool follow)
 {
     if (!m_connected) return -1;
     int id = -1;
@@ -87,6 +88,7 @@ int Controller::savePreset(const QString &name)
     t2::Preset p;
     p.id = id;
     p.name = name.toStdString();
+    m_settings.setValue(presetFollowKey(id), follow);
     m_rawPresets.push_back(p);
     std::sort(m_rawPresets.begin(), m_rawPresets.end(),
               [](const t2::Preset &a, const t2::Preset &b) { return a.id < b.id; });
@@ -109,52 +111,80 @@ void Controller::updatePreset(int id)
 
 void Controller::goToPreset(int id)
 {
+    if (m_values["asleep"].toBool()) {
+        emit notice(tr("Wake the camera to use its presets"));
+        return;
+    }
     leaveTracking();
+    m_resumeTimer.stop(); // the preset decides, not "Resume tracking by itself"
     const auto level = static_cast<t2::Smoothness>(std::clamp(m_values["smoothness"].toInt(), 0, 3));
     const float speed = glide();
     const int zoomSpeed = t2::glideZoomSpeed(level);
     call("move", tr("the preset"), [id, speed, zoomSpeed](Camera &c) { return c.glideToPreset(id, speed, zoomSpeed); });
-    if (!m_trackingPaused) return; // wasn't tracking: nothing to go back to
+    // Follow me: tracking waits until it's there, on or off before. Stay put:
+    // tracking is off, not paused, so there is nothing to resume.
+    const bool follow = presetFollows(id);
+    setPaused(follow);
+    setCurrentPreset(id, follow);
+}
+
+QString Controller::presetFollowKey(int id) const
+{
+    return QStringLiteral("presetFollow/%1-%2").arg(m_serial.isEmpty() ? QStringLiteral("camera") : m_serial).arg(id);
+}
+
+bool Controller::presetFollows(int id) const
+{
+    // Presets from before each had its own choice take the one answer
+    // beta.24 and beta.25 kept for all of them (1: keep following me).
+    return m_settings.value(presetFollowKey(id), m_settings.value("settings/presetFollow").toInt() == 1).toBool();
+}
+
+void Controller::setPresetFollow(int id, bool follow)
+{
+    m_settings.setValue(presetFollowKey(id), follow);
+    m_backupTimer.start();
+    buildPresetList(m_rawPresets);
+}
+
+QString Controller::currentPresetName() const
+{
     for (const auto &p : m_presets)
-        if (p.toMap()["id"].toInt() == id) m_heldPreset = p.toMap()["name"].toString();
-    emit trackingPausedChanged();
-    const int after = m_values["presetFollow"].toInt();
-    if (after != 0) m_resumeTimer.stop(); // your answer for presets, not "Resume tracking by itself"
-    if (after == 1) followOnArrival();
+        if (p.toMap()["id"].toInt() == m_currentPreset) return p.toMap()["name"].toString();
+    return {};
 }
 
-void Controller::followAfterPreset(bool follow)
+void Controller::setCurrentPreset(int id, bool arriving)
 {
-    set("presetFollow", follow ? 1 : 2);
-    if (m_heldPreset.isEmpty()) return;
-    m_resumeTimer.stop();
-    if (follow)
-        followOnArrival();
-    else
+    if (id == m_currentPreset && arriving == m_arrivalTimer.isActive() && !arriving) return;
+    m_currentPreset = id;
+    if (arriving) {
+        m_tripPos.reset();
+        m_tripTime.start();
+        m_arrivalTimer.start();
+    } else {
         m_arrivalTimer.stop();
-}
-
-void Controller::followOnArrival()
-{
-    m_tripPos.reset();
-    m_tripTime.start();
-    m_arrivalTimer.start();
+    }
+    emit currentPresetChanged();
 }
 
 void Controller::checkArrival()
 {
-    if (m_heldPreset.isEmpty() || !m_connected || m_values["asleep"].toBool()) return m_arrivalTimer.stop();
     m_worker.postLatest("arrival", [this] {
         t2::GimbalPos p{};
         const bool ok = m_cam && m_cam->position(p);
         QMetaObject::invokeMethod(this, [this, p, ok] {
-            if (!m_arrivalTimer.isActive()) return; // moved or answered meanwhile
+            if (!m_arrivalTimer.isActive()) return; // moved away meanwhile
             // Stopped between two looks: it's there. The first second is
             // left out, while it may not have started turning yet.
             const bool still =
                 ok && m_tripPos && std::abs(p.pitch - m_tripPos->pitch) < 0.3 && std::abs(p.yaw - m_tripPos->yaw) < 0.3;
             if (ok) m_tripPos = p;
-            if ((still && m_tripTime.elapsed() > 1000) || m_tripTime.elapsed() > 20000) resumeTracking();
+            if ((still && m_tripTime.elapsed() > 1000) || m_tripTime.elapsed() > 20000) {
+                const int preset = m_currentPreset;
+                resumeTracking();
+                setCurrentPreset(preset); // still the one in use
+            }
         });
     });
 }
@@ -211,6 +241,10 @@ void Controller::deletePreset(int id)
     m_rawPresets.erase(
         std::remove_if(m_rawPresets.begin(), m_rawPresets.end(), [id](const t2::Preset &p) { return p.id == id; }),
         m_rawPresets.end());
+    // Not left to the old answer for all presets: the slot's next one may be
+    // saved by another app, and staying put is the calm choice.
+    m_settings.setValue(presetFollowKey(id), false);
+    if (id == m_currentPreset) setCurrentPreset(-1);
     buildPresetList(m_rawPresets);
     QFile::remove(thumbnailPath(id));
     call("preset", tr("deleting the preset"), [id](Camera &c) { return c.deletePreset(id); }, false);

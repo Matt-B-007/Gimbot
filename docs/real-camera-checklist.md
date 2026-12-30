@@ -61,9 +61,11 @@ as small buttons. After each choice, open **Help › About Gimbot**: the line
 - [ ] **Off** in the Follow row turns tracking off; choosing a mode turns it back on.
 - [ ] The outline that flashes when you use an "also on the Studio page" link in Settings is visible over a bright picture.
 - [ ] Move the camera while tracking: the "paused" notice appears (the longer one the first time), the Follow row keeps the mode marked, and Resume works.
-- [ ] Go to a preset while tracking: the picture says "Holding preset" with two buttons. **Keep following me**: tracking comes back once the camera has arrived, not on the way. Go to a preset again: it does the same without asking.
-- [ ] In Settings › Tracking set **After going to a preset** to Stay at the preset: the camera stays there, with a Resume button.
-- [ ] The same with the preview off (Free for calls): the notice and its buttons still show.
+- [ ] Save a preset as **Follow me** and turn tracking off. Go to it: the camera gets there first, and only then starts tracking.
+- [ ] Save another as **Stay put** and go to it while tracking: tracking turns off, the camera holds still, and the picture says "staying put". **Follow me** there starts tracking.
+- [ ] Change a preset with its ⋯ menu: its label changes, and so does what it does. It's remembered after a restart.
+- [ ] Both kinds with the preview off (Free for calls): they work the same, and the notice still shows.
+- [ ] Move the camera by hand on the way to a Follow me preset: it stops there and tracking is paused, with Resume.
 
 ## 5. Status light, sleep and microphone
 
@@ -91,6 +93,16 @@ somewhere else (put it back afterwards to keep your settings).
 - [ ] Ctrl+1–3 goes to a preset; on the empty place marked with the shortcut, it opens "Save this view".
 - [ ] **Start here** on a preset: it gets the Start badge. Turn the camera off and on (unplug, replug): it starts at that preset.
 - [ ] Settings › Camera › When it turns on › **Reset**: the Start badge goes; the camera starts straight ahead.
+
+## 8. The tray remote (new in 0.1.0-beta.26)
+
+- [ ] Click the tray icon: the small remote opens beside the tray, at its full height. Write down where it opens if it's somewhere else.
+- [ ] It closes with Esc, with ×, by clicking the icon again, and by clicking another window.
+- [ ] During a call (Google Meet) with Gimbot's window closed: presets, the dial, zoom and Sleep work, and the call keeps its picture.
+- [ ] The number keys 1–3 go to the presets and the arrow keys steer while the remote is open.
+- [ ] Right-click the icon: the menu is the same as before.
+- [ ] With a second screen: the remote opens on the screen with the tray.
+- [ ] Settings › App and updates › **Tray icon opens the small remote** off: a click opens the window again.
 
 ## Results
 

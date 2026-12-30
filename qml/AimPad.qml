@@ -11,7 +11,7 @@ Control {
     id: root
     property bool usable: true
     readonly property real radius: width / 2
-    readonly property real knobSize: 44
+    property real knobSize: 44
     property real knobX: 0 // knob offset from the centre, pixels
     property real knobY: 0
     property bool dragging: false
@@ -43,7 +43,7 @@ Control {
         border.color: root.visualFocus ? Theme.accent : Theme.border
         Rectangle { // guide ring
             anchors.centerIn: parent
-            width: parent.width - 44
+            width: parent.width - root.knobSize
             height: width
             radius: width / 2
             color: "transparent"

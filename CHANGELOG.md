@@ -3,6 +3,27 @@
 What changed in each version of Gimbot. The newest is at the top; the app
 shows a version's notes in its update window.
 
+## 0.1.0-beta.26 (2026-12-30)
+Smarter presets, and a small remote for calls.
+- **Each preset remembers what to do there: Follow me or Stay put.** You
+  choose when you save it, its card shows it, and its ⋯ menu changes it.
+  - *Follow me* starts tracking once the camera arrives, even if tracking was
+    off.
+  - *Stay put* turns tracking off instead of pausing it, so there's nothing to
+    resume. The picture says "Desk · staying put", with a Follow me button.
+  - Your presets so far take the answer you gave in beta.24 or beta.25, or
+    stay put if you never answered. That question and its setting are gone.
+- **The preset in use is outlined** until you move the camera away.
+- **The tray icon opens a small remote:** presets, follow, aim, zoom, Free for
+  calls and sleep. It never opens the camera's video, and closes when you
+  click elsewhere, press Esc or click the icon again. Right-click still shows
+  the menu. Settings › App and updates can put the old click back, and search
+  (Ctrl+K) or a system-wide shortcut can open it too.
+- **Presets do nothing while the camera sleeps,** from shortcuts and the tray
+  too, and say so.
+- New package used: `layer-shell-qt`, KDE's library that lets the remote open
+  by the tray on Plasma (Wayland). Plasma already includes it.
+
 ## 0.1.0-beta.25 (2026-12-29)
 One place for each thing.
 - **Image controls are only on the Studio page,** beside the picture, so you
